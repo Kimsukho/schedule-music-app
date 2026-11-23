@@ -689,11 +689,27 @@ input[type="range"]:disabled {
 .day-tracks {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-size: 13px;
   color: var(--tx3);
+  white-space: nowrap;
+}
+.day-tracks-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+/* "+2": how many songs follow the first, kept visible after the cut-off names */
+.more-tracks {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx2);
 }
 .day-tracks.empty {
   opacity: 0.8;
@@ -754,6 +770,50 @@ input[type="range"]:disabled {
   margin: 0;
   font-size: 12px;
   color: var(--tx2);
+}
+/* Picked days that already have slots: say so a little stronger */
+.copy-hint.warn {
+  color: var(--tx);
+  font-weight: 600;
+}
+/* 선택 방식 (사용자 설정·평일·주말·전체) is a different control from the day chips:
+   outlined pills, the chosen one with a blue outline instead of a blue fill */
+.copy-label {
+  min-width: 64px;
+}
+.copy-label.sub {
+  font-weight: 500;
+  color: var(--tx2);
+}
+.copy-panel .chip.quick {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.copy-panel .chip.quick:hover {
+  background: var(--card);
+}
+.copy-panel .chip.quick.on {
+  background: rgba(37, 99, 235, 0.08);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--blue);
+}
+/* Dot under a day that already has slots */
+.copy-panel .chip.has {
+  position: relative;
+}
+.copy-panel .chip.has::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--tx3);
+}
+.copy-panel .chip.has.on::after {
+  background: #fff;
 }
 
 /* ---------- Calendar ---------- */
@@ -940,6 +1000,24 @@ input[type="range"]:disabled {
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+/* A notice with a button (되돌리기) can be clicked while it shows */
+.toast.has-action.show {
+  pointer-events: auto;
+}
+.toast-action {
+  margin-left: 12px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 /* Thin, quiet scrollbars (weekday list, calendar, playlist) */

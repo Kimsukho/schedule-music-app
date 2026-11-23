@@ -341,15 +341,18 @@ function renderSlot(d, slot, j, issue) {
   const summary = empty
     ? "곡 없음"
     : escapeHtml(total ? `곡 ${lengthText(total)} · ${names}` : names); // songs' total, not the slot length
+  // The names get cut off, so "+2" after them tells how many more songs there are
+  const more = slot.tracks.length > 1 ? `<span class="more-tracks">+${slot.tracks.length - 1}</span>` : "";
   const note = issue
     ? `<p class="slot-issue" role="alert">${escapeHtml(issue.msgs.join(" · "))}</p>`
     : "";
   // Button that sets the stop time to start + total song length
   const target = empty ? null : fittedEnd(slot);
-  const fitBtn =
-    target && (slot.eh !== target.eh || slot.em !== target.em)
-      ? `<button class="btn-mini" data-act="fit-end" title="종료를 ${pad(target.eh)}:${pad(target.em)}으로 맞춤">곡 길이에 맞춤</button>`
-      : "";
+  // Always shown once the slot has songs; active only when the stop differs from the songs' end
+  const fitted = target && slot.eh === target.eh && slot.em === target.em;
+  const fitBtn = target
+    ? `<button class="btn-mini" data-act="fit-end"${fitted ? " disabled" : ""} title="${fitted ? "종료가 곡 길이에 맞춰져 있습니다" : `종료를 ${pad(target.eh)}:${pad(target.em)}으로 맞춤`}">곡 길이에 맞춤</button>`
+    : "";
   // Song order: with two or more songs, a button opens the list to move songs up/down or take one out
   const many = slot.tracks.length > 1;
   const listOpen = many && openTrackLists.has(slot);
@@ -373,7 +376,7 @@ function renderSlot(d, slot, j, issue) {
         ${empty
           ? `<button class="btn-mini" data-act="pick">곡 선택</button>`
           : `<button class="btn-mini" data-act="add-tracks" title="지금 곡 뒤에 이어서 추가">곡 추가</button>`}
-        <span class="day-tracks${empty ? " empty" : ""}" title="${summary}">${summary}</span>
+        <span class="day-tracks${empty ? " empty" : ""}" title="${summary}"><span class="day-tracks-text">${summary}</span>${more}</span>
         ${fitBtn}
         ${orderBtn}
         ${empty ? "" : `
@@ -430,19 +433,60 @@ const ICON_CHEVRON = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59
 let copyFrom = null; // weekday whose copy panel is open
 let copyTargets = new Set();
 
+const dayNames = (list) => list.map((k) => DAYS[k].name).join("·");
+
+// How the days are picked: 사용자 설정 (the default) picks them one by one below;
+// 평일·주말·전체 pick that group at once. The day being copied is left out of each group.
+const COPY_GROUPS = [
+  { key: "weekdays", name: "평일", days: [0, 1, 2, 3, 4] },
+  { key: "weekend", name: "주말", days: [5, 6] },
+  { key: "all", name: "전체", days: [0, 1, 2, 3, 4, 5, 6] },
+];
+const copyGroupDays = (key, from) => COPY_GROUPS.find((g) => g.key === key).days.filter((k) => k !== from);
+// The group the current pick is exactly, or "custom"
+function copyMode(from) {
+  const picked = [...copyTargets].sort((a, b) => a - b).join();
+  const g = COPY_GROUPS.find((g) => picked && copyGroupDays(g.key, from).join() === picked);
+  return g ? g.key : "custom";
+}
+
 function renderCopyPanel(i) {
-  const chips = DAYS.map((d, k) =>
-    k === i
-      ? ""
-      : `<button class="chip${copyTargets.has(k) ? " on" : ""}" data-act="copy-pick" data-to="${k}" aria-pressed="${copyTargets.has(k)}">${d.name}</button>`,
-  ).join("");
+  // A dot marks days that already have slots: copying replaces them
+  const chips = DAYS.map((d, k) => {
+    if (k === i) return "";
+    const n = schedule[k].slots.length;
+    const cls = `chip${copyTargets.has(k) ? " on" : ""}${n ? " has" : ""}`;
+    const tip = n ? ` title="시간대 ${n}개 있음 · 복사하면 바뀝니다"` : "";
+    return `<button class="${cls}" data-act="copy-pick" data-to="${k}" aria-pressed="${copyTargets.has(k)}"${tip}>${d.name}</button>`;
+  }).join("");
+  const mode = copyMode(i);
+  const groups = [{ key: "custom", name: "사용자 설정" }, ...COPY_GROUPS]
+    .map((g) => {
+      const on = mode === g.key;
+      const tip = g.key === "custom" ? ` title="아래에서 요일을 하나씩 고릅니다"` : "";
+      return `<button class="chip quick${on ? " on" : ""}" data-act="copy-group" data-group="${g.key}" aria-pressed="${on}"${tip}>${g.name}</button>`;
+    })
+    .join("");
+  // Say which picked days lose their slots
+  const picked = [...copyTargets].sort((a, b) => a - b);
+  const replaced = picked.filter((k) => schedule[k].slots.length);
+  const lost = replaced.reduce((sum, k) => sum + schedule[k].slots.length, 0);
+  const hint = !picked.length
+    ? `${DAYS[i].name}요일 시간대를 넣을 요일을 고르세요. 점이 있는 요일은 이미 시간대가 있습니다.`
+    : replaced.length
+      ? `${dayNames(replaced)}요일의 기존 시간대 ${lost}개가 ${DAYS[i].name}요일 시간대로 바뀝니다.`
+      : "고른 요일은 비어 있어 바뀌는 시간대가 없습니다.";
   return `
     <div class="copy-panel">
+      <div class="copy-row">
+        <span class="copy-label sub">선택 방식</span>
+        <div class="chips">${groups}</div>
+      </div>
       <div class="copy-row">
         <span class="copy-label">복사할 요일</span>
         <div class="chips">${chips}</div>
       </div>
-      <p class="copy-hint">선택한 요일의 기존 시간대는 ${DAYS[i].name}요일 시간대로 바뀝니다.</p>
+      <p class="copy-hint${replaced.length ? " warn" : ""}">${hint}</p>
       <div class="copy-row end">
         <button class="btn-mini" data-act="copy-cancel">취소</button>
         <button class="btn-mini primary" data-act="copy-do"${copyTargets.size ? "" : " disabled"}>복사</button>
@@ -650,6 +694,13 @@ daysEl.addEventListener("click", (e) => {
     renderDays();
     return;
   }
+  if (act === "copy-group") {
+    // 평일·주말·전체 pick exactly that group; 사용자 설정 clears the pick to choose days one by one
+    const key = btn.dataset.group;
+    copyTargets = new Set(key === "custom" ? [] : copyGroupDays(key, i));
+    renderDays();
+    return;
+  }
   if (act === "copy-pick") {
     const k = Number(btn.dataset.to);
     if (copyTargets.has(k)) copyTargets.delete(k);
@@ -658,6 +709,8 @@ daysEl.addEventListener("click", (e) => {
     return;
   }
   if (act === "copy-do") {
+    // Keep what the target days had, so the copy can be undone from the notice
+    const backup = [...copyTargets].map((k) => ({ k, on: schedule[k].on, slots: schedule[k].slots, folded: folded.has(k) }));
     const { copied, skipped } = copyDay(i, [...copyTargets].sort((a, b) => a - b));
     copyFrom = null;
     // Fold the days that received the copy so the list stays short
@@ -669,7 +722,24 @@ daysEl.addEventListener("click", (e) => {
     const msgs = [];
     if (copied.length) msgs.push(`${DAYS[i].name}요일 시간대를 ${names}요일에 복사했습니다.`);
     if (skipped.length) msgs.push(`겹쳐서 복사하지 않음: ${skipped.join(", ")}`);
-    showToast(msgs.join(" "));
+    const undo = copied.length
+      ? {
+          label: "되돌리기",
+          run: () => {
+            backup
+              .filter((b) => copied.includes(b.k))
+              .forEach((b) => {
+                Object.assign(schedule[b.k], { on: b.on, slots: b.slots });
+                if (b.folded) folded.add(b.k);
+                else folded.delete(b.k);
+              });
+            saveFolded();
+            refresh();
+            showToast(`${names}요일을 복사하기 전으로 되돌렸습니다.`);
+          },
+        }
+      : null;
+    showToast(msgs.join(" "), undo);
     return;
   }
 
@@ -1068,12 +1138,28 @@ function savedScheduleOn() {
 
 // Short message at the bottom of the window that fades out on its own
 let toastTimer = null;
-function showToast(message) {
+// action: optional { label, run } shown as a button in the notice (e.g. 되돌리기); such a notice stays up longer
+function showToast(message, action = null) {
   const toast = $("toast");
   toast.textContent = message;
+  toast.classList.toggle("has-action", !!action);
+  if (action) {
+    const btn = document.createElement("button");
+    btn.className = "toast-action";
+    btn.textContent = action.label;
+    btn.addEventListener(
+      "click",
+      () => {
+        toast.classList.remove("show", "has-action");
+        action.run();
+      },
+      { once: true },
+    );
+    toast.append(btn);
+  }
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 4000);
+  toastTimer = setTimeout(() => toast.classList.remove("show", "has-action"), action ? 8000 : 4000);
 }
 
 const minuteKey = (d) =>
