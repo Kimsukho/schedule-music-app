@@ -290,6 +290,39 @@ function setAutostart(on) {
 ipcMain.handle("autostart:get", () => ({ available: app.isPackaged, on: getAutostart() }));
 ipcMain.handle("autostart:set", (_e, on) => setAutostart(!!on));
 
+// --- 안내 방송: 문장을 Windows 음성(SAPI)으로 읽어 WAV 파일로 만듦 ---
+// The text goes through an environment variable, never into the command line.
+// Files are cached by text, so a saved announcement is made once and plays at once later.
+const TTS_SCRIPT = [
+  "Add-Type -AssemblyName System.Speech",
+  "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+  "$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq 'ko-KR' } | Select-Object -First 1",
+  "if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }",
+  "$s.Rate = [int]$env:TTS_RATE",
+  "$s.SetOutputToWaveFile($env:TTS_OUT)",
+  "$s.Speak($env:TTS_TEXT)",
+  "$s.Dispose()",
+].join("; ");
+ipcMain.handle("tts:make", async (_e, text) => {
+  const clean = String(text || "").trim().slice(0, 500);
+  if (!clean) throw new Error("읽을 문장이 없습니다.");
+  const dir = path.join(app.getPath("userData"), "announce");
+  fs.mkdirSync(dir, { recursive: true });
+  const name = require("crypto").createHash("sha1").update(clean).digest("hex").slice(0, 16) + ".wav";
+  const out = path.join(dir, name);
+  if (fs.existsSync(out) && fs.statSync(out).size > 1000) return out;
+  await new Promise((resolve, reject) => {
+    require("child_process").execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", TTS_SCRIPT],
+      { env: { ...process.env, TTS_TEXT: clean, TTS_OUT: out, TTS_RATE: "-1" }, windowsHide: true, timeout: 30000 },
+      (err) => (err ? reject(new Error("Windows 음성으로 만들지 못했습니다.")) : resolve()),
+    );
+  });
+  if (!fs.existsSync(out)) throw new Error("Windows 음성으로 만들지 못했습니다.");
+  return out;
+});
+
 // 스케줄 상태를 트레이 아이콘 툴팁에 표시
 ipcMain.on("status", (_e, text, on) => {
   scheduleOn = !!on;

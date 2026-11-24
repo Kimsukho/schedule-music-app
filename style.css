@@ -1126,6 +1126,11 @@ input[type="range"]:disabled {
   background: var(--field);
   color: var(--tx);
 }
+/* A setting that stays on (셔플): blue while on, so it reads as "on" and not as "open" */
+.icon-mini.toggle.on {
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--blue);
+}
 .track-list {
   list-style: none;
   margin: 0;
@@ -1295,4 +1300,85 @@ body.pointer :focus-visible {
 }
 .day-tracks {
   margin-right: 10px;
+}
+
+/* ---------- Schedule card tabs: 요일·시간대별 음악 / 안내 방송 ---------- */
+.tabs {
+  display: flex;
+  gap: 14px;
+}
+.tab {
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--tx3);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--tx);
+}
+.tab.on {
+  color: var(--tx);
+  border-bottom-color: var(--blue);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- 안내 방송 ---------- */
+/* No fold button here, so the list starts at the left edge */
+.announce-list .slots {
+  padding-left: 0;
+}
+.announce-intro {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--tx2);
+  word-break: keep-all;
+}
+.announce .day-time {
+  flex-wrap: wrap;
+}
+.announce-days {
+  flex: 1;
+  margin-left: 8px;
+  gap: 4px;
+}
+.announce-days .chip {
+  width: 28px;
+  padding: 0;
+}
+.announce-days .chip.on {
+  background: var(--blue);
+  color: #fff;
+}
+.announce-text {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx);
+  font: inherit;
+  font-size: 13px;
+}
+.announce-text:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+.announce.off {
+  opacity: 0.6;
+}
+
+/* hidden must win over display: flex (tab panels, preset chips) */
+[hidden] {
+  display: none !important;
 }

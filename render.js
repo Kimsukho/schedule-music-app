@@ -21,6 +21,7 @@ const ICON_PLAY = `<svg viewBox="0 0 24 24"><path d="${PLAY_PATH}" /></svg>`;
 const ICON_CLEAR = `<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>`;
 const ICON_SETTINGS = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" /></svg>`;
 // Up/down arrows: symmetric, so it sits visually in the middle of the button
+const ICON_SHUFFLE = `<svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" /></svg>`;
 const ICON_ORDER = `<svg viewBox="0 0 24 24"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z" /></svg>`;
 const ICON_UP = `<svg viewBox="0 0 24 24"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" /></svg>`;
 const ICON_DOWN = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>`;
@@ -86,6 +87,7 @@ function loadSlot(s) {
     eh: s.eh === null || s.eh === undefined ? null : Number(s.eh),
     em: Number(s.em) || 0,
     tracks: loadTracks(s.tracks),
+    shuffle: !!s.shuffle, // play the songs in a new random order each time
   };
 }
 
@@ -106,6 +108,7 @@ try {
 
 let currentTracks = []; // 플레이어에 불러온 시간대의 곡 목록
 let currentIndex = 0;
+let currentShuffle = false; // the loaded slot plays in random order (reshuffled on each repeat)
 let currentLabel = null; // 예: "월요일 07:00~08:00"
 let playingLabel = null; // 스케줄로 재생 중일 때 상태 배지에 표시할 문구
 let stopAt = null; // 스케줄 재생을 멈출 시각 (ms), 종료 시간이 없으면 null
@@ -148,6 +151,7 @@ function save() {
         tracks: s.tracks
           .filter((t) => t.path)
           .map((t) => ({ name: t.name, path: t.path, duration: t.duration ?? null })),
+        shuffle: !!s.shuffle,
       })),
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -360,6 +364,10 @@ function renderSlot(d, slot, j, issue) {
     ? `<button class="icon-mini${listOpen ? " on" : ""}" data-act="tracks-toggle" aria-expanded="${listOpen}" aria-label="${label} 곡 순서 바꾸기" title="곡 순서 바꾸기">${ICON_ORDER}</button>`
     : "";
   const trackList = listOpen ? renderTrackList(slot, label) : "";
+  // Shuffle: with two or more songs, play them in a new random order each time
+  const shuffleBtn = many
+    ? `<button class="icon-mini toggle${slot.shuffle ? " on" : ""}" data-act="shuffle" aria-pressed="${slot.shuffle}" aria-label="${label} 셔플" title="${slot.shuffle ? "셔플 켜짐 · 누르면 순서대로 재생" : "셔플 · 누르면 곡 순서를 섞어서 재생"}">${ICON_SHUFFLE}</button>`
+    : "";
   return `
     <div class="slot${issue ? ` ${issue.level}` : ""}" data-j="${j}">
       <div class="day-time">
@@ -378,6 +386,7 @@ function renderSlot(d, slot, j, issue) {
           : `<button class="btn-mini" data-act="add-tracks" title="지금 곡 뒤에 이어서 추가">곡 추가</button>`}
         <span class="day-tracks${empty ? " empty" : ""}" title="${summary}"><span class="day-tracks-text">${summary}</span>${more}</span>
         ${fitBtn}
+        ${shuffleBtn}
         ${orderBtn}
         ${empty ? "" : `
         <button class="icon-mini" data-act="preview" aria-label="${label} 미리듣기" title="미리듣기">${ICON_PLAY}</button>
@@ -771,6 +780,13 @@ daysEl.addEventListener("click", (e) => {
 
   const j = Number(btn.closest(".slot").dataset.j);
 
+  if (act === "shuffle") {
+    const slot = day.slots[j];
+    slot.shuffle = !slot.shuffle;
+    refresh();
+    showToast(`${DAYS[i].name}요일 ${rangeText(slot)}: ${slot.shuffle ? "곡 순서를 섞어서 재생합니다." : "곡 순서대로 재생합니다."}`);
+    return;
+  }
   // 곡 순서: 목록 열기/닫기, 위·아래로 옮기기, 한 곡 빼기
   if (act === "tracks-toggle") {
     const slot = day.slots[j];
@@ -999,10 +1015,21 @@ function updateStatus() {
 function loadSlotToPlayer(i, j) {
   const slot = schedule[i].slots[j];
   currentTracks = slot.tracks.filter(usable); // skip files that are gone or unreadable
+  currentShuffle = !!slot.shuffle;
+  if (currentShuffle) shuffleInPlace(currentTracks);
   currentLabel = `${DAYS[i].name}요일 ${rangeText(slot)}`;
   renderPlaylist();
   loadTrack(0);
   playBtn.disabled = stopBtn.disabled = seek.disabled = currentTracks.length === 0;
+}
+
+// Fisher–Yates
+function shuffleInPlace(list) {
+  for (let k = list.length - 1; k > 0; k--) {
+    const r = Math.floor(Math.random() * (k + 1));
+    [list[k], list[r]] = [list[r], list[k]];
+  }
+  return list;
 }
 
 function loadTrack(index) {
@@ -1305,6 +1332,13 @@ audioPlayer.addEventListener("ended", () => {
     loadTrack(currentIndex + 1);
     audioPlayer.play().catch(() => {}); // a bad file is handled by the "error" listener
   } else if (stopAt !== null && Date.now() < stopAt) {
+    if (currentShuffle && currentTracks.length > 1) {
+      // New order for the next round, without playing the last song twice in a row
+      const last = currentTracks[currentTracks.length - 1];
+      shuffleInPlace(currentTracks);
+      if (currentTracks[0] === last) currentTracks.push(currentTracks.shift());
+      renderPlaylist();
+    }
     loadTrack(0);
     audioPlayer.play().catch(() => {});
   } else {
@@ -1831,3 +1865,174 @@ document.addEventListener(
 document.addEventListener("change", (e) => {
   if (document.body.classList.contains("pointer") && e.target.tagName === "SELECT") e.target.blur();
 });
+
+// 13. 안내 방송: 정해진 요일·시각에 문장을 Windows 음성으로 읽어줌 (스케줄이 켜져 있을 때만)
+// announce = { h, m, days: [weekday index], text, on }
+// While it speaks, the music is turned down and comes back after.
+const ANNOUNCE_KEY = "schedule-player-announce";
+const announceEl = $("announceEl");
+let announces = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(ANNOUNCE_KEY));
+  if (Array.isArray(saved)) {
+    announces = saved.map((a) => ({
+      h: Number(a.h) || 0,
+      m: Number(a.m) || 0,
+      days: Array.isArray(a.days) ? a.days.filter((k) => k >= 0 && k < 7) : [],
+      text: String(a.text || ""),
+      on: a.on !== false,
+    }));
+  }
+} catch (e) {}
+function saveAnnounces() {
+  try {
+    localStorage.setItem(ANNOUNCE_KEY, JSON.stringify(announces));
+  } catch (e) {}
+}
+
+function renderAnnounces() {
+  const intro = `<p class="announce-intro">정해진 시각에 문장을 Windows 음성으로 읽어줍니다. 읽는 동안 음악 소리는 작아졌다가 돌아옵니다. 스케줄이 켜져 있을 때만 방송합니다.</p>`;
+  const items = announces
+    .map((a, k) => {
+      const label = `안내 방송 ${k + 1}`;
+      const chips = DAYS.map(
+        (d, i) =>
+          `<button class="chip${a.days.includes(i) ? " on" : ""}" data-act="a-day" data-day="${i}" aria-pressed="${a.days.includes(i)}">${d.name}</button>`,
+      ).join("");
+      const problem = !a.text.trim() ? "읽을 문장을 입력하세요." : !a.days.length ? "방송할 요일을 고르세요." : "";
+      return `
+      <div class="slot announce${a.on ? "" : " off"}" data-a="${k}">
+        <div class="day-time">
+          <select data-k="h" aria-label="${label} 시">${options(24, a.h)}</select>
+          <span>:</span>
+          <select data-k="m" aria-label="${label} 분">${options(60, a.m)}</select>
+          <div class="chips announce-days">${chips}</div>
+          <label class="switch">
+            <input type="checkbox" data-k="on"${a.on ? " checked" : ""} aria-label="${label} 사용" />
+            <span></span>
+          </label>
+        </div>
+        <div class="day-music">
+          <input class="announce-text" data-k="text" maxlength="500" value="${escapeHtml(a.text)}" placeholder="예: 곧 영업을 마감합니다. 이용해 주셔서 감사합니다." aria-label="${label} 문장" />
+          <button class="icon-mini" data-act="a-preview" aria-label="${label} 미리듣기" title="미리듣기">${ICON_PLAY}</button>
+          <button class="icon-mini danger" data-act="a-del" aria-label="${label} 삭제" title="안내 방송 삭제">${ICON_DELETE}</button>
+        </div>
+        ${problem && a.on ? `<p class="slot-issue">${problem}</p>` : ""}
+      </div>`;
+    })
+    .join("");
+  announceEl.innerHTML = `${intro}<div class="slots">${items}<div class="slot-actions"><button class="add-slot" data-act="a-add">+ 안내 방송 추가</button></div></div>`;
+}
+
+// Speak one announcement; several at once wait their turn
+let announceQueue = Promise.resolve();
+function speak(text) {
+  const run = announceQueue.then(() => speakNow(text));
+  announceQueue = run.catch(() => {});
+  return run;
+}
+async function speakNow(text) {
+  if (!ipc) throw new Error("앱에서만 방송할 수 있습니다.");
+  const file = await ipc.invoke("tts:make", text);
+  const voice = new Audio(toFileUrl(file));
+  const musicOn = !audioPlayer.paused;
+  const before = audioPlayer.volume;
+  if (musicOn) audioPlayer.volume = Math.min(before, 0.15);
+  try {
+    await new Promise((resolve, reject) => {
+      voice.addEventListener("ended", resolve);
+      voice.addEventListener("error", () => reject(new Error("방송 소리를 재생하지 못했습니다.")));
+      voice.play().catch(reject);
+    });
+  } finally {
+    audioPlayer.volume = before;
+  }
+}
+
+// Tabs: 요일·시간대별 음악 / 안내 방송
+document.querySelectorAll(".schedule-card .tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const announce = tab.dataset.tab === "announce";
+    document.querySelectorAll(".schedule-card .tab").forEach((t) => {
+      t.classList.toggle("on", t === tab);
+      t.setAttribute("aria-selected", String(t === tab));
+    });
+    daysEl.hidden = announce;
+    $("presetChips").hidden = announce;
+    announceEl.hidden = !announce;
+    if (announce) renderAnnounces();
+  });
+});
+
+announceEl.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  if (act === "a-add") {
+    // A new one starts on today's weekday, an hour from now
+    const now = new Date();
+    const today = DAYS.findIndex((d) => d.dow === now.getDay());
+    announces.push({ h: (now.getHours() + 1) % 24, m: 0, days: [today], text: "", on: true });
+    saveAnnounces();
+    renderAnnounces();
+    const inputs = announceEl.querySelectorAll(".announce-text");
+    inputs[inputs.length - 1].focus();
+    return;
+  }
+  const k = Number(btn.closest("[data-a]").dataset.a);
+  const a = announces[k];
+  if (act === "a-day") {
+    const i = Number(btn.dataset.day);
+    a.days = a.days.includes(i) ? a.days.filter((x) => x !== i) : [...a.days, i].sort((x, y) => x - y);
+    saveAnnounces();
+    renderAnnounces();
+  } else if (act === "a-del") {
+    announces.splice(k, 1);
+    saveAnnounces();
+    renderAnnounces();
+  } else if (act === "a-preview") {
+    if (!a.text.trim()) {
+      showToast("읽을 문장을 먼저 입력하세요.");
+      return;
+    }
+    btn.disabled = true;
+    showToast("방송을 들려드립니다. 처음에는 음성을 만드느라 몇 초 걸립니다.");
+    try {
+      await speak(a.text);
+    } catch (err) {
+      showToast(err.message);
+    }
+    btn.disabled = false;
+  }
+});
+announceEl.addEventListener("input", (e) => {
+  if (e.target.dataset.k !== "text") return;
+  announces[Number(e.target.closest("[data-a]").dataset.a)].text = e.target.value;
+  saveAnnounces();
+});
+announceEl.addEventListener("change", (e) => {
+  const k = e.target.dataset.k;
+  const a = announces[Number(e.target.closest("[data-a]")?.dataset.a)];
+  if (!a || !k) return;
+  if (k === "on") a.on = e.target.checked;
+  else if (k === "h" || k === "m") a[k] = Number(e.target.value);
+  else if (k !== "text") return;
+  saveAnnounces();
+  renderAnnounces(); // shows or clears "문장을 입력하세요"
+});
+
+// Fire on the minute while the schedule is on; once per announcement per minute
+const announceFired = new Map();
+setInterval(() => {
+  if (!isScheduled) return;
+  const now = new Date();
+  const i = DAYS.findIndex((d) => d.dow === now.getDay());
+  const key = minuteKey(now);
+  announces.forEach((a) => {
+    if (!a.on || !a.text.trim() || !a.days.includes(i)) return;
+    if (a.h !== now.getHours() || a.m !== now.getMinutes() || announceFired.get(a) === key) return;
+    announceFired.set(a, key);
+    speak(a.text).catch(() => {});
+    showToast(`안내 방송: ${a.text}`);
+  });
+}, 1000);

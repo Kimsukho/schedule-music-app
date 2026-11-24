@@ -132,8 +132,12 @@
           <!-- 요일 목록은 이 카드 안에서만 스크롤 -->
           <div class="card schedule-card">
             <div class="card-head">
-              <h3>요일·시간대별 음악</h3>
-              <div class="chips">
+              <!-- 음악 스케줄과 안내 방송을 탭으로 전환 -->
+              <div class="tabs" role="tablist">
+                <button class="tab on" role="tab" data-tab="music" aria-selected="true">요일·시간대별 음악</button>
+                <button class="tab" role="tab" data-tab="announce" aria-selected="false">안내 방송</button>
+              </div>
+              <div class="chips" id="presetChips">
                 <button class="chip" data-preset="weekday">평일</button>
                 <button class="chip" data-preset="weekend">주말</button>
                 <button class="chip" data-preset="all">매일</button>
@@ -142,6 +146,8 @@
             </div>
             <!-- 요일마다 시간대를 여러 개 두고 시간대별로 곡을 설정 -->
             <div class="days" id="days"></div>
+            <!-- 정해진 시각에 Windows 음성으로 읽는 안내 방송 -->
+            <div class="days announce-list" id="announceEl" hidden></div>
             <input
               type="file"
               id="fileInput"
