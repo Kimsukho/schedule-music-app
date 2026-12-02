@@ -67,9 +67,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
-// Tall enough that the left column (player with 6 songs showing, a 6-week month, a day with up to 4 slots) needs no scrollbar.
+// Tall enough that the left column (player with 6 songs showing, a 6-week month, a day with up to 4 slots and its announcement times) needs no scrollbar.
 // On a smaller screen it is cut to the screen's work area.
-const MIN_HEIGHT = 966;
+const MIN_HEIGHT = 982;
 
 function createWindow() {
   const workHeight = require("electron").screen.getPrimaryDisplay().workAreaSize.height;
@@ -328,6 +328,70 @@ ipcMain.handle("tts:make", async (_e, text) => {
     );
   });
   if (!fs.existsSync(out)) throw new Error("Windows 음성으로 만들지 못했습니다.");
+  return out;
+});
+
+// --- 폴더·파일 고르기 (시간대에 폴더 연결, 안내 방송 녹음 파일) ---
+ipcMain.handle("dialog:folder", async (_e, current) => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: "곡을 넣을 폴더 선택",
+    defaultPath: current || undefined,
+    properties: ["openDirectory"],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle("dialog:audio", async (_e, current) => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    title: "안내 방송 녹음 파일 선택",
+    defaultPath: current || undefined,
+    properties: ["openFile"],
+    filters: [
+      { name: "소리 파일", extensions: ["mp3", "wav", "m4a", "aac", "ogg", "opus", "flac", "webm"] },
+      { name: "모든 파일", extensions: ["*"] },
+    ],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
+
+// --- 안내 방송 앞 차임벨 "딩동": 처음 한 번 WAV로 만들어 둠 ---
+// Two bell-like notes (E5 then C5) with soft overtones and a long fade.
+ipcMain.handle("chime:file", () => {
+  const dir = path.join(app.getPath("userData"), "announce");
+  fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, "chime-v1.wav");
+  if (fs.existsSync(out)) return out;
+  const sr = 22050;
+  const notes = [
+    { f: 659.25, at: 0, len: 1.1 },
+    { f: 523.25, at: 0.55, len: 1.6 },
+  ];
+  const total = Math.ceil(sr * 2.2);
+  const mix = new Float32Array(total);
+  for (const n of notes) {
+    const start = Math.round(n.at * sr);
+    for (let k = 0; k < n.len * sr && start + k < total; k++) {
+      const t = k / sr;
+      const env = Math.min(1, t / 0.005) * Math.exp(-t * 2.6);
+      mix[start + k] +=
+        env * (Math.sin(2 * Math.PI * n.f * t) + 0.35 * Math.sin(2 * Math.PI * n.f * 2 * t) + 0.12 * Math.sin(2 * Math.PI * n.f * 3 * t));
+    }
+  }
+  const b = Buffer.alloc(44 + total * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + total * 2, 4);
+  b.write("WAVE", 8);
+  b.write("fmt ", 12);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24);
+  b.writeUInt32LE(sr * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(total * 2, 40);
+  for (let k = 0; k < total; k++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, mix[k] * 0.45)) * 32767), 44 + k * 2);
+  fs.writeFileSync(out, b);
   return out;
 });
 

@@ -18,7 +18,7 @@
   --field: rgba(38, 54, 82, 0.075);
   --field2: rgba(38, 54, 82, 0.12);
   --track: #dde3eb;
-  --header-h: 76px; /* header row; the ─ □ ✕ strip above it is 36px tall (main.js titleBarOverlay) */
+  --header-h: 64px; /* header row; the ─ □ ✕ strip above it is 36px tall (main.js titleBarOverlay) */
 }
 
 /* ---------- Base ---------- */
@@ -30,7 +30,13 @@ body {
   padding: 24px 16px;
   background: var(--bg);
   color: var(--tx);
-  font-family: Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  font-family:
+    Pretendard,
+    -apple-system,
+    "Segoe UI",
+    "Malgun Gothic",
+    system-ui,
+    sans-serif;
   font-size: 15px;
   line-height: 1.5;
 }
@@ -73,10 +79,10 @@ svg {
   -webkit-app-region: drag;
 }
 .app-header {
-  height: calc(var(--header-h) + 28px);
+  height: calc(var(--header-h) + 44px);
   margin-top: -24px; /* the body padding is part of the header row */
-  padding-top: 28px; /* clear of the 36px top strip, with room above the title */
-  margin-bottom: 8px;
+  padding-top: 44px; /* clear of the 36px top strip, with room above the title */
+  margin-bottom: 4px; /* close to the cards below */
   padding-right: var(--header-pad-right, 0px);
   display: flex;
   align-items: center;
@@ -104,7 +110,9 @@ svg {
   padding: 18px 20px;
   margin-bottom: 12px;
   /* Short shadow: it stays inside the 12px gap between cards instead of spilling onto the next one */
-  box-shadow: 0 1px 2px rgba(27, 35, 48, 0.05), 0 3px 8px rgba(27, 35, 48, 0.06);
+  box-shadow:
+    0 1px 2px rgba(27, 35, 48, 0.05),
+    0 3px 8px rgba(27, 35, 48, 0.06);
 }
 .card-head {
   display: flex;
@@ -122,8 +130,9 @@ svg {
   align-items: center;
   gap: 6px;
 }
+/* Nudged right of the page edge, so the title doesn't hug the left */
 .title-row h1 {
-  margin: 0 0 0 -6px;
+  margin: 0 0 0 3px;
   padding: 2px 6px;
   border-radius: 8px;
   outline: none;
@@ -246,7 +255,10 @@ svg {
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s, color 0.15s, filter 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    filter 0.15s;
 }
 .btn-primary {
   background: var(--blue);
@@ -486,13 +498,21 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(var(--blue), var(--blue)) 0 / var(--p) 100% no-repeat, var(--track);
+  background:
+    linear-gradient(var(--blue), var(--blue)) 0 / var(--p) 100% no-repeat,
+    var(--track);
 }
 /* 미리듣기: the part of the song the 30-second preview covers shows as a light blue band */
 #seek.previewing::-webkit-slider-runnable-track {
   background:
     linear-gradient(var(--blue), var(--blue)) 0 / var(--p) 100% no-repeat,
-    linear-gradient(to right, transparent var(--w0), rgba(37, 99, 235, 0.3) var(--w0), rgba(37, 99, 235, 0.3) var(--w1), transparent var(--w1)),
+    linear-gradient(
+      to right,
+      transparent var(--w0),
+      rgba(37, 99, 235, 0.3) var(--w0),
+      rgba(37, 99, 235, 0.3) var(--w1),
+      transparent var(--w1)
+    ),
     var(--track);
 }
 /* Seconds left in the preview, in place of the song length */
@@ -959,7 +979,10 @@ input[type="range"]:disabled {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--dot, var(--blue)); /* --dot: color of that weekday's schedule */
+  background: var(
+    --dot,
+    var(--blue)
+  ); /* --dot: color of that weekday's schedule */
   flex: none;
 }
 .dot.empty {
@@ -1038,35 +1061,38 @@ input[type="range"]:disabled {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px dashed var(--line);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 .cal-announce h5 {
   display: flex;
   align-items: center;
   gap: 5px;
   margin: 0;
+  flex: none;
   font-size: 12px;
   font-weight: 700;
   color: var(--tx2);
+  align-self: center;
 }
 .cal-announce h5 svg {
   width: 15px;
   height: 15px;
   fill: currentColor;
 }
-.cal-announce ul {
-  margin-top: 4px;
+/* Announcement times on one line (wraps if there are many); hover shows what each says */
+.cal-announce-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
 }
-.cal-announce li {
-  padding: 3px 0;
-}
-.cal-detail .cal-announce li span.txt {
-  margin-left: 0;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--tx2);
+.cal-announce-times span {
+  cursor: default;
 }
 .cal-empty {
   margin: 6px 0 0;
@@ -1091,7 +1117,9 @@ input[type="range"]:disabled {
   box-shadow: 0 8px 24px rgba(27, 35, 48, 0.2);
   opacity: 0;
   transform: translate(-50%, 8px);
-  transition: opacity 0.2s, transform 0.2s;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
   pointer-events: none;
 }
 .toast.show {
@@ -1131,6 +1159,10 @@ input[type="range"]:disabled {
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+/* Even thinner inside the small left cards (song list, the day's details under the calendar) */
+.side ::-webkit-scrollbar {
+  width: 4px;
 }
 
 /* ---------- Narrow window: one column, header wraps, the page scrolls ---------- */
@@ -1186,12 +1218,39 @@ input[type="range"]:disabled {
     flex: 1;
     min-height: 0;
   }
-  /* Scrolls only if the window is very short; the padding keeps the card shadow from being clipped */
+  /* One row as tall as the window allows; longer content scrolls inside the cards */
+  .layout {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  /* The padding keeps the card shadow from being clipped */
   .side {
-    max-height: 100%;
-    overflow-y: auto;
-    margin: -4px -10px 0;
+    align-self: stretch; /* full column height, so the calendar card can reach the bottom */
+    min-height: 0;
+    overflow: hidden;
+    margin: -4px -10px -10px; /* the padding sits outside the column, so card bottoms line up */
     padding: 4px 10px 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  /* The calendar card fills the rest of the column: its bottom lines up with the schedule card.
+     The month stays put; when the day's details below it are longer, only they scroll. */
+  .calendar-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .calendar-card > * {
+    flex: none;
+  }
+  .calendar-card > .cal-detail {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    margin-right: -12px; /* scrollbar in the card padding, clear of the text */
+    padding-right: 12px;
   }
   .main {
     height: 100%;
@@ -1199,8 +1258,21 @@ input[type="range"]:disabled {
     display: flex;
     flex-direction: column;
   }
+  /* In a short window the player gives up height too: its song list scrolls inside the card */
   .player-card {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .player-card .card-head,
+  .player-card .player {
     flex: none;
+  }
+  .player-card .playlist {
+    flex: 0 1 auto;
+    min-height: 3em; /* at least two songs stay in view */
   }
   .schedule-card {
     flex: 1;
@@ -1329,7 +1401,9 @@ input[type="range"]:disabled {
   pointer-events: none;
   opacity: 0;
   transform: translateY(2px);
-  transition: opacity 0.12s, transform 0.12s;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
 }
 .tooltip.show {
   opacity: 1;
@@ -1549,6 +1623,62 @@ body.pointer :focus-visible {
 }
 .announce.off {
   opacity: 0.6;
+}
+/* Recording picked instead of text: its file name in place of the text box */
+.announce-file {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--tx);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.announce-file svg {
+  width: 15px;
+  height: 15px;
+  color: var(--tx3);
+}
+.announce-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Linked folder of a slot: its name next to 곡 추가; click to pick another folder */
+.folder-tag {
+  height: 28px;
+  max-width: 140px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--tx2, var(--tx));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.folder-tag:hover {
+  background: var(--field);
+}
+.folder-tag svg {
+  width: 14px;
+  height: 14px;
+  color: var(--tx3);
+}
+.folder-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* hidden must win over display: flex (tab panels, preset chips) */

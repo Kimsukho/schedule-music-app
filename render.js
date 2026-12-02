@@ -26,6 +26,9 @@ const ICON_GRIP = `<svg viewBox="0 0 24 24"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9
 const ICON_ANNOUNCE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z" /></svg>`;
 // Song list (details of a slot's songs: preview, order, take out)
 const ICON_LIST = `<svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z" /></svg>`;
+const ICON_FOLDER = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" /></svg>`;
+const ICON_BELL = `<svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z" /></svg>`;
+const ICON_MIC = `<svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z" /></svg>`;
 const ICON_DELETE = `<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>`;
 
 const DAYS = [
@@ -88,7 +91,9 @@ function loadSlot(s) {
     eh: s.eh === null || s.eh === undefined ? null : Number(s.eh),
     em: Number(s.em) || 0,
     tracks: loadTracks(s.tracks),
-    shuffle: !!s.shuffle, // play the songs in a new random order each time
+    // Linked folder: songs put in or taken out of it show up in the slot (see syncFolder)
+    folder: typeof s.folder === "string" && s.folder ? s.folder : null,
+    excluded: Array.isArray(s.excluded) ? s.excluded.filter((p) => typeof p === "string") : [],
   };
 }
 
@@ -109,7 +114,6 @@ try {
 
 let currentTracks = []; // 플레이어에 불러온 시간대의 곡 목록
 let currentIndex = 0;
-let currentShuffle = false; // the loaded slot plays in random order (reshuffled on each repeat)
 let currentLabel = null; // 예: "월요일 07:00~08:00"
 let playingLabel = null; // 스케줄로 재생 중일 때 상태 배지에 표시할 문구
 let stopAt = null; // 스케줄 재생을 멈출 시각 (ms), 종료 시간이 없으면 null
@@ -161,7 +165,8 @@ function save() {
         tracks: s.tracks
           .filter((t) => t.path)
           .map((t) => ({ name: t.name, path: t.path, duration: t.duration ?? null })),
-        shuffle: !!s.shuffle,
+        folder: s.folder || null,
+        excluded: s.folder ? s.excluded || [] : [],
       })),
     }));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -282,10 +287,107 @@ function markUnplayable(t) {
   else t.missing = true;
 }
 
+// --- 폴더 연결: 시간대에 폴더를 연결하면 그 안의 곡을 넣고, 폴더에 곡을 넣거나 빼면 따라감 ---
+const AUDIO_EXT = /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)$/i;
+const FOLDER_DEPTH = 3; // subfolders this deep are read too (e.g. artist / album)
+
+// Music files in a folder and its subfolders, sorted by path; null when the folder can't be read
+// (gone, renamed, a USB drive pulled out), so its songs are kept and shown as 파일 없음 instead.
+function folderSongs(dir) {
+  const fs = require("fs");
+  const path = require("path");
+  try {
+    if (!fs.statSync(dir).isDirectory()) return null;
+  } catch (e) {
+    return null;
+  }
+  const out = [];
+  const walk = (d, depth) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch (e) {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) {
+        if (depth < FOLDER_DEPTH) walk(full, depth + 1);
+      } else if (AUDIO_EXT.test(e.name)) out.push(full);
+    }
+  };
+  walk(dir, 0);
+  return out.sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
+}
+const samePath = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase(); // Windows paths ignore case
+function inFolder(file, dir) {
+  if (!file || !dir) return false;
+  const path = require("path");
+  const rel = path.relative(dir, file);
+  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+function songFromPath(file) {
+  return { name: require("path").basename(file), path: file, src: toFileUrl(file), duration: null };
+}
+const folderName = (dir) => require("path").basename(dir) || dir;
+
+// Bring a folder slot in line with its folder: drop songs that left it, add new ones at the end.
+// Songs taken out by hand (slot.excluded) stay out. Returns { added, removed }, or null when not read.
+function syncFolder(slot) {
+  if (!slot.folder) return null;
+  const files = folderSongs(slot.folder);
+  if (!files) return null;
+  const have = new Set(files.map((f) => f.toLowerCase()));
+  const before = slot.tracks.length;
+  slot.tracks = slot.tracks.filter((t) => !inFolder(t.path, slot.folder) || have.has(t.path.toLowerCase()));
+  const removed = before - slot.tracks.length;
+  const known = new Set(slot.tracks.map((t) => (t.path || "").toLowerCase()));
+  slot.excluded = slot.excluded.filter((p) => have.has(p.toLowerCase())); // forget files that are gone
+  const skip = new Set(slot.excluded.map((p) => p.toLowerCase()));
+  const fresh = files.filter((f) => !known.has(f.toLowerCase()) && !skip.has(f.toLowerCase())).map(songFromPath);
+  slot.tracks.push(...fresh);
+  return { added: fresh.length, removed };
+}
+
+// Link slot j of weekday i to a folder: its songs become the folder's songs
+function linkFolder(i, j, dir) {
+  const slot = schedule[i].slots[j];
+  const files = folderSongs(dir);
+  if (!slot) return;
+  if (!files) {
+    showToast("폴더를 읽지 못했습니다.");
+    return;
+  }
+  if (files.length === 0) {
+    showToast(`'${folderName(dir)}' 폴더에 음악 파일이 없습니다.`);
+    return;
+  }
+  slot.folder = dir;
+  slot.excluded = [];
+  slot.tracks = files.map(songFromPath);
+  refresh();
+  probeDurations();
+  showToast(`'${folderName(dir)}' 폴더의 곡 ${files.length}개를 넣었습니다. 폴더에 곡을 넣거나 빼면 자동으로 반영됩니다.`);
+}
+
 // Files can go away while the app runs (deleted, moved, a USB drive pulled out) or come back.
 // Check again now and then, and right before a slot plays. Returns true when something changed.
 function recheckFiles() {
   let changed = false;
+  const folderNews = [];
+  schedule.forEach((d, i) =>
+    d.slots.forEach((s) => {
+      const r = syncFolder(s);
+      if (!r || (!r.added && !r.removed)) return;
+      changed = true;
+      const parts = [r.added && `${r.added}곡 추가`, r.removed && `${r.removed}곡 빠짐`].filter(Boolean).join(", ");
+      folderNews.push(`${slotName(i, s)} ${parts}`);
+    }),
+  );
+  if (folderNews.length) {
+    save();
+    showToast(`폴더 변경 반영: ${folderNews.join(" · ")}`);
+  }
   schedule.forEach((d) =>
     d.slots.forEach((s) =>
       s.tracks.forEach((t) => {
@@ -425,9 +527,9 @@ function renderSlot(d, slot, j, issue) {
     ? `<button class="icon-mini${listOpen ? " on" : ""}" data-act="tracks-toggle" aria-expanded="${listOpen}" aria-label="${label} 곡 목록" title="${listTip}">${ICON_LIST}</button>`
     : "";
   const trackList = listOpen ? renderTrackList(slot, label) : "";
-  // Shuffle: with two or more songs, play them in a new random order each time
+  // Shuffle: with two or more songs, put the slot's song list in a new random order (it plays in that order)
   const shuffleBtn = many
-    ? `<button class="icon-mini toggle${slot.shuffle ? " on" : ""}" data-act="shuffle" aria-pressed="${slot.shuffle}" aria-label="${label} 셔플" title="${slot.shuffle ? "셔플 켜짐 · 누르면 순서대로 재생" : "셔플 · 누르면 곡 순서를 섞어서 재생"}">${ICON_SHUFFLE}</button>`
+    ? `<button class="icon-mini" data-act="shuffle" aria-label="${label} 곡 순서 섞기" title="곡 순서 섞기 · 목록 순서를 무작위로 바꿉니다">${ICON_SHUFFLE}</button>`
     : "";
   return `
     <div class="slot${issue ? ` ${issue.level}` : ""}" data-j="${j}">
@@ -443,8 +545,12 @@ function renderSlot(d, slot, j, issue) {
       </div>
       <div class="day-music">
         ${empty
-          ? `<button class="btn-mini" data-act="pick">곡 선택</button>`
+          ? `<button class="btn-mini" data-act="pick">곡 선택</button>
+             <button class="btn-mini" data-act="pick-folder" title="폴더 안의 곡을 모두 넣고, 나중에 폴더에 곡을 넣거나 빼면 자동으로 반영합니다">폴더 선택</button>`
           : `<button class="btn-mini" data-act="add-tracks" title="지금 곡 뒤에 이어서 추가">곡 추가</button>`}
+        ${slot.folder
+          ? `<button class="folder-tag" data-act="pick-folder" aria-label="${label} 연결된 폴더 ${escapeHtml(folderName(slot.folder))}" title="연결된 폴더: ${escapeHtml(slot.folder)} · 폴더에 곡을 넣거나 빼면 자동으로 반영됩니다 · 누르면 다른 폴더로 바꾸기">${ICON_FOLDER}<span>${escapeHtml(folderName(slot.folder))}</span></button>`
+          : ""}
         <span class="day-tracks${empty ? " empty" : ""}" title="${summary}${empty ? "" : escapeHtml(" · " + fitNote(slot))}"><span class="day-tracks-text">${summary}</span>${more}</span>
         ${fitBtn}
         ${empty ? "" : `
@@ -580,7 +686,7 @@ function copyDay(from, targets) {
     const old = { on: target.on, slots: target.slots };
     const before = new Map();
     schedule.forEach((d) => d.slots.forEach((s) => before.set(s, errorMsgs(s))));
-    target.slots = schedule[from].slots.map((s) => ({ ...s, tracks: s.tracks.map((t) => ({ ...t })) }));
+    target.slots = schedule[from].slots.map((s) => ({ ...s, tracks: s.tracks.map((t) => ({ ...t })), excluded: [...(s.excluded || [])] }));
     target.on = true;
     let reason = null;
     for (const [owner, d] of schedule.entries()) {
@@ -851,10 +957,24 @@ daysEl.addEventListener("click", (e) => {
   const j = Number(btn.closest(".slot").dataset.j);
 
   if (act === "shuffle") {
+    // Mix up the song list itself; 되돌리기 puts the old order back
     const slot = day.slots[j];
-    slot.shuffle = !slot.shuffle;
+    const before = slot.tracks.slice();
+    for (let tries = 0; tries < 5; tries++) {
+      shuffleInPlace(slot.tracks);
+      if (slot.tracks.some((t, k) => t !== before[k])) break; // a different order than before
+    }
     refresh();
-    showToast(`${DAYS[i].name}요일 ${rangeText(slot)}: ${slot.shuffle ? "곡 순서를 섞어서 재생합니다." : "곡 순서대로 재생합니다."}`);
+    showToast(`${slotName(i, slot)}: 곡 순서를 섞었습니다. 이 순서대로 재생합니다.`, {
+      label: "되돌리기",
+      run: () => {
+        if (!day.slots.includes(slot)) return;
+        // songs added or taken out since then keep their place at the end / stay out
+        slot.tracks = before.filter((t) => slot.tracks.includes(t)).concat(slot.tracks.filter((t) => !before.includes(t)));
+        refresh();
+        showToast(`${slotName(i, slot)}: 곡 순서를 되돌렸습니다.`);
+      },
+    });
     return;
   }
   // 곡 순서: 목록 열기/닫기, 위·아래로 옮기기, 한 곡 빼기
@@ -876,7 +996,6 @@ daysEl.addEventListener("click", (e) => {
     loadedSlot = null;
     previewLoaded = true;
     currentTracks = [t];
-    currentShuffle = false;
     currentLabel = `${slotName(i, slot)} · ${Number(btn.dataset.t) + 1}번 곡`;
     renderPlaylist();
     loadTrack(0);
@@ -889,7 +1008,9 @@ daysEl.addEventListener("click", (e) => {
   // Moving songs is done by dragging the row (or Alt+↑↓), see the end of this file
   if (act === "track-remove") {
     const slot = day.slots[j];
-    slot.tracks.splice(Number(btn.dataset.t), 1);
+    const [gone] = slot.tracks.splice(Number(btn.dataset.t), 1);
+    // A song taken out of a folder slot stays out, even though the file is still in the folder
+    if (gone && slot.folder && inFolder(gone.path, slot.folder)) slot.excluded.push(gone.path);
     if (slot.tracks.length === 0) openTrackLists.delete(slot);
     refresh();
     return;
@@ -900,6 +1021,13 @@ daysEl.addEventListener("click", (e) => {
     pickTarget = { i, j, append: act === "add-tracks" };
     fileInput.value = "";
     fileInput.click();
+  } else if (act === "pick-folder") {
+    if (!ipc) return;
+    const slot = day.slots[j];
+    ipc.invoke("dialog:folder", slot.folder).then((dir) => {
+      const k = day.slots.indexOf(slot);
+      if (dir && k >= 0) linkFolder(i, k, dir);
+    });
   } else if (act === "play-slot") {
     // The slot that is on the schedule right now plays as scheduled (until its 종료 time)
     const cur = isScheduled ? currentSlot(new Date()) : null;
@@ -960,6 +1088,8 @@ daysEl.addEventListener("click", (e) => {
       if (choice !== "ok" || !day.slots.includes(slot)) return;
       if (act === "clear") {
         slot.tracks = [];
+        slot.folder = null; // also stops following the folder
+        slot.excluded = [];
         openTrackLists.delete(slot);
       } else {
         day.slots.splice(day.slots.indexOf(slot), 1);
@@ -972,6 +1102,21 @@ daysEl.addEventListener("click", (e) => {
 document.querySelectorAll("[data-preset]").forEach((chip) => {
   chip.addEventListener("click", () => {
     const p = chip.dataset.preset;
+    // A chosen 평일·주말·매일 clicked again is un-chosen: its days go off (되돌리기 brings them back)
+    if (p !== "none" && chip.classList.contains("on")) {
+      const before = schedule.map((d) => d.on);
+      schedule.forEach((d) => (d.on = false));
+      refresh();
+      showToast(`${chip.textContent.trim()} 선택을 풀었습니다. 모든 요일이 꺼졌습니다.`, {
+        label: "되돌리기",
+        run: () => {
+          schedule.forEach((d, i) => (d.on = before[i]));
+          refresh();
+          showToast(`${chip.textContent.trim()} 선택으로 되돌렸습니다.`);
+        },
+      });
+      return;
+    }
     const wanted = DAYS.map((d) => {
       const weekend = d.dow === 0 || d.dow === 6;
       return p === "all" || (p === "weekday" && !weekend) || (p === "weekend" && weekend);
@@ -1010,6 +1155,13 @@ function renderPresetState() {
     const active = !!match[chip.dataset.preset];
     chip.classList.toggle("on", active);
     chip.setAttribute("aria-pressed", String(active));
+    const name = chip.textContent.trim();
+    chip.title =
+      chip.dataset.preset === "none"
+        ? "모든 요일 끄기"
+        : active
+          ? `${name} 선택됨 · 다시 누르면 선택 해제 (모든 요일 끄기)`
+          : `${name} 요일만 켜기`;
   });
 }
 
@@ -1048,6 +1200,10 @@ fileInput.addEventListener("change", async (event) => {
     return;
   }
   slot.tracks = append ? slot.tracks.concat(good) : good;
+  if (!append) {
+    slot.folder = null; // songs picked one by one replace the folder link
+    slot.excluded = [];
+  }
   refresh();
   const done = append ? `곡 ${good.length}개를 뒤에 추가했습니다` : `곡 ${good.length}개를 넣었습니다`;
   showToast(bad.length ? `${done}. 재생할 수 없는 파일 ${bad.length}개는 뺐습니다: ${bad.join(", ")} ${why}` : `${done}.`);
@@ -1107,8 +1263,6 @@ function loadSlotToPlayer(i, j) {
   loadedSlot = slot;
   previewLoaded = false;
   currentTracks = slot.tracks.filter(usable); // skip files that are gone or unreadable
-  currentShuffle = !!slot.shuffle;
-  if (currentShuffle) shuffleInPlace(currentTracks);
   currentLabel = `${DAYS[i].name}요일 ${rangeText(slot)}`;
   renderPlaylist();
   loadTrack(0);
@@ -1487,13 +1641,6 @@ audioPlayer.addEventListener("ended", () => {
     loadTrack(currentIndex + 1);
     audioPlayer.play().catch(() => {}); // a bad file is handled by the "error" listener
   } else if (stopAt !== null && Date.now() < stopAt) {
-    if (currentShuffle && currentTracks.length > 1) {
-      // New order for the next round, without playing the last song twice in a row
-      const last = currentTracks[currentTracks.length - 1];
-      shuffleInPlace(currentTracks);
-      if (currentTracks[0] === last) currentTracks.push(currentTracks.shift());
-      renderPlaylist();
-    }
     loadTrack(0);
     audioPlayer.play().catch(() => {});
   } else {
@@ -1689,15 +1836,16 @@ function renderCalDetail() {
   // 안내 방송 on this weekday (they go out whenever the schedule is on, even if the day's music is off)
   let list = [];
   try {
-    list = announces.filter((a) => a.on && a.text.trim() && a.days.includes(i));
+    list = announces.filter((a) => announceReady(a) && a.days.includes(i));
   } catch (e) {} // first render runs before the announcements are loaded
+  // Times only, on one line, so the left column doesn't need a scrollbar; hover a time for what it says
   const announceHtml = list.length
     ? `<div class="cal-announce">
         <h5>${ICON_ANNOUNCE}안내 방송</h5>
-        <ul>${list
+        <span class="cal-announce-times">${list
           .sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m))
-          .map((a) => `<li><b>${pad(a.h)}:${pad(a.m)}</b><span class="txt" title="${escapeHtml(a.text)}">${escapeHtml(a.text)}</span></li>`)
-          .join("")}</ul>
+          .map((a) => `<span title="${escapeHtml(announceText(a))}">${pad(a.h)}:${pad(a.m)}</span>`)
+          .join("")}</span>
       </div>`
     : "";
   calDetail.innerHTML = `
@@ -1835,6 +1983,7 @@ renderDays();
 renderPresetState();
 updateStatus();
 renderCalendar();
+recheckFiles(); // 연결된 폴더에 그사이 넣거나 뺀 곡 반영
 probeDurations(); // 저장된 곡 중 길이를 아직 모르는 곡 읽기
 
 // 지난번에 스케줄을 켜둔 채 종료했으면 다시 켬 (PC 자동 실행 시에도 바로 스케줄 동작)
@@ -2082,8 +2231,9 @@ document.addEventListener("change", (e) => {
 });
 
 // 13. 안내 방송: 정해진 요일·시각에 문장을 Windows 음성으로 읽어줌 (스케줄이 켜져 있을 때만)
-// announce = { h, m, days: [weekday index], text, on }
-// While it speaks, the music is turned down and comes back after.
+// announce = { h, m, days: [weekday index], text, on, chime, file }
+// file: a recorded sound played instead of reading the text; chime: "딩동" first.
+// While it plays, the music is turned down and comes back after.
 const ANNOUNCE_KEY = "schedule-player-announce";
 const announceEl = $("announceEl");
 let announces = [];
@@ -2096,9 +2246,16 @@ try {
       days: Array.isArray(a.days) ? a.days.filter((k) => k >= 0 && k < 7) : [],
       text: String(a.text || ""),
       on: a.on !== false,
+      chime: a.chime !== false,
+      file: typeof a.file === "string" && a.file ? a.file : null,
     }));
   }
 } catch (e) {}
+// Has something to play: a recording, or text to read
+const announceHasSound = (a) => !!(a.file || a.text.trim());
+const announceReady = (a) => a.on && a.days.length > 0 && announceHasSound(a);
+// What it says, for lists and notices
+const announceText = (a) => (a.file ? `녹음 파일 ${folderName(a.file)}` : a.text);
 function saveAnnounces() {
   try {
     localStorage.setItem(ANNOUNCE_KEY, JSON.stringify(announces));
@@ -2108,7 +2265,7 @@ function saveAnnounces() {
 }
 // Number of announcements that will actually go out (on, with text and days) on the 안내 방송 tab
 function updateAnnounceBadge() {
-  const n = announces.filter((a) => a.on && a.text.trim() && a.days.length).length;
+  const n = announces.filter(announceReady).length;
   const badge = $("announceBadge");
   badge.hidden = n === 0;
   badge.textContent = n;
@@ -2118,7 +2275,7 @@ updateAnnounceBadge();
 renderCalDetail(); // the calendar was drawn before the announcements were loaded
 
 function renderAnnounces() {
-  const intro = `<p class="announce-intro">정해진 시각에 문장을 Windows 음성으로 읽어줍니다. 읽는 동안 음악 소리는 작아졌다가 돌아옵니다. 스케줄이 켜져 있을 때만 방송합니다.</p>`;
+  const intro = `<p class="announce-intro">정해진 시각에 문장을 Windows 음성으로 읽거나 녹음 파일을 틀어줍니다. 방송 전에 차임벨(딩동)이 울리고, 방송하는 동안 음악 소리는 작아졌다가 돌아옵니다. 스케줄이 켜져 있을 때만 방송합니다.</p>`;
   const items = announces
     .map((a, k) => {
       const label = `안내 방송 ${k + 1}`;
@@ -2126,7 +2283,19 @@ function renderAnnounces() {
         (d, i) =>
           `<button class="chip${a.days.includes(i) ? " on" : ""}" data-act="a-day" data-day="${i}" aria-pressed="${a.days.includes(i)}">${d.name}</button>`,
       ).join("");
-      const problem = !a.text.trim() ? "읽을 문장을 입력하세요." : !a.days.length ? "방송할 요일을 고르세요." : "";
+      const problem = !announceHasSound(a)
+        ? "읽을 문장을 입력하거나 녹음 파일을 고르세요."
+        : a.file && !fileExists(a.file)
+          ? "녹음 파일이 없습니다. 옮기거나 지웠다면 다시 고르세요."
+          : !a.days.length
+            ? "방송할 요일을 고르세요."
+            : "";
+      // Text to read, or the recording picked instead (✕ goes back to text)
+      const sound = a.file
+        ? `<span class="announce-file" title="${escapeHtml(a.file)}">${ICON_MIC}<span>${escapeHtml(folderName(a.file))}</span></span>
+          <button class="icon-mini" data-act="a-file-clear" aria-label="${label} 녹음 파일 빼기" title="녹음 파일 빼고 문장 읽기로">${ICON_CLEAR}</button>`
+        : `<input class="announce-text" data-k="text" maxlength="500" value="${escapeHtml(a.text)}" placeholder="예: 곧 영업을 마감합니다. 이용해 주셔서 감사합니다." aria-label="${label} 문장" />
+          <button class="icon-mini" data-act="a-file" aria-label="${label} 녹음 파일" title="녹음 파일로 방송 (mp3, wav 등)">${ICON_MIC}</button>`;
       return `
       <div class="slot announce${a.on ? "" : " off"}" data-a="${k}">
         <div class="day-time">
@@ -2140,7 +2309,8 @@ function renderAnnounces() {
           </label>
         </div>
         <div class="day-music">
-          <input class="announce-text" data-k="text" maxlength="500" value="${escapeHtml(a.text)}" placeholder="예: 곧 영업을 마감합니다. 이용해 주셔서 감사합니다." aria-label="${label} 문장" />
+          ${sound}
+          <button class="icon-mini toggle${a.chime ? " on" : ""}" data-act="a-chime" aria-pressed="${a.chime}" aria-label="${label} 차임벨" title="${a.chime ? "방송 전 차임벨(딩동) 켜짐 · 누르면 끄기" : "방송 전 차임벨(딩동) 꺼짐 · 누르면 켜기"}">${ICON_BELL}</button>
           <button class="icon-mini" data-act="a-preview" aria-label="${label} 미리듣기" title="미리듣기">${ICON_PLAY}</button>
           <button class="icon-mini danger" data-act="a-del" aria-label="${label} 삭제" title="안내 방송 삭제">${ICON_DELETE}</button>
         </div>
@@ -2153,24 +2323,40 @@ function renderAnnounces() {
 
 // Speak one announcement; several at once wait their turn
 let announceQueue = Promise.resolve();
-function speak(text) {
-  const run = announceQueue.then(() => speakNow(text));
+function speak(a) {
+  const job = { text: a.text, file: a.file, chime: a.chime }; // as it is now, even if edited while waiting
+  const run = announceQueue.then(() => speakNow(job));
   announceQueue = run.catch(() => {});
   return run;
 }
-async function speakNow(text) {
+let announcePlaying = null; // the Audio of the chime or announcement playing now (tests watch it)
+function playSound(file) {
+  return new Promise((resolve, reject) => {
+    const sound = new Audio(toFileUrl(file));
+    announcePlaying = sound;
+    sound.addEventListener("ended", resolve);
+    sound.addEventListener("error", () => reject(new Error("방송 소리를 재생하지 못했습니다.")));
+    sound.play().catch(reject);
+  }).finally(() => {
+    announcePlaying = null;
+  });
+}
+async function speakNow(a) {
   if (!ipc) throw new Error("앱에서만 방송할 수 있습니다.");
-  const file = await ipc.invoke("tts:make", text);
-  const voice = new Audio(toFileUrl(file));
+  let file;
+  if (a.file) {
+    if (!fileExists(a.file)) throw new Error(`녹음 파일이 없습니다: ${folderName(a.file)}`);
+    file = a.file;
+  } else {
+    file = await ipc.invoke("tts:make", a.text);
+  }
+  const chime = a.chime ? await ipc.invoke("chime:file") : null;
   const musicOn = !audioPlayer.paused;
   const before = audioPlayer.volume;
   if (musicOn) audioPlayer.volume = Math.min(before, 0.15);
   try {
-    await new Promise((resolve, reject) => {
-      voice.addEventListener("ended", resolve);
-      voice.addEventListener("error", () => reject(new Error("방송 소리를 재생하지 못했습니다.")));
-      voice.play().catch(reject);
-    });
+    if (chime) await playSound(chime);
+    await playSound(file);
   } finally {
     audioPlayer.volume = before;
   }
@@ -2199,7 +2385,7 @@ announceEl.addEventListener("click", async (e) => {
     // A new one starts on today's weekday, an hour from now
     const now = new Date();
     const today = DAYS.findIndex((d) => d.dow === now.getDay());
-    announces.push({ h: (now.getHours() + 1) % 24, m: 0, days: [today], text: "", on: true });
+    announces.push({ h: (now.getHours() + 1) % 24, m: 0, days: [today], text: "", on: true, chime: true, file: null });
     saveAnnounces();
     renderAnnounces();
     const inputs = announceEl.querySelectorAll(".announce-text");
@@ -2217,21 +2403,46 @@ announceEl.addEventListener("click", async (e) => {
     announces.splice(k, 1);
     saveAnnounces();
     renderAnnounces();
+  } else if (act === "a-chime") {
+    a.chime = !a.chime;
+    saveAnnounces();
+    renderAnnounces();
+  } else if (act === "a-file-clear") {
+    a.file = null;
+    saveAnnounces();
+    renderAnnounces();
+  } else if (act === "a-file") {
+    if (!ipc) return;
+    const file = await ipc.invoke("dialog:audio", a.file);
+    if (!file || !announces.includes(a)) return;
+    await setAnnounceFile(a, file);
   } else if (act === "a-preview") {
-    if (!a.text.trim()) {
-      showToast("읽을 문장을 먼저 입력하세요.");
+    if (!announceHasSound(a)) {
+      showToast("읽을 문장을 입력하거나 녹음 파일을 먼저 고르세요.");
       return;
     }
     btn.disabled = true;
-    showToast("방송을 들려드립니다. 처음에는 음성을 만드느라 몇 초 걸립니다.");
+    showToast(a.file ? "방송을 들려드립니다." : "방송을 들려드립니다. 처음에는 음성을 만드느라 몇 초 걸립니다.");
     try {
-      await speak(a.text);
+      await speak(a);
     } catch (err) {
       showToast(err.message);
     }
     btn.disabled = false;
   }
 });
+// Use a recording for this announcement, if it can be played
+async function setAnnounceFile(a, file) {
+  const len = await probeDuration(toFileUrl(file));
+  if (len === undefined) {
+    showToast(`재생할 수 없는 파일입니다: ${folderName(file)} (소리 파일이 아니거나 손상, 지원하지 않는 형식)`);
+    return;
+  }
+  a.file = file;
+  saveAnnounces();
+  renderAnnounces();
+  showToast(`녹음 파일 ${folderName(file)}${len ? ` (${fmt(len)})` : ""}로 방송합니다.`);
+}
 announceEl.addEventListener("input", (e) => {
   if (e.target.dataset.k !== "text") return;
   announces[Number(e.target.closest("[data-a]").dataset.a)].text = e.target.value;
@@ -2256,11 +2467,11 @@ setInterval(() => {
   const i = DAYS.findIndex((d) => d.dow === now.getDay());
   const key = minuteKey(now);
   announces.forEach((a) => {
-    if (!a.on || !a.text.trim() || !a.days.includes(i)) return;
+    if (!announceReady(a) || !a.days.includes(i)) return;
     if (a.h !== now.getHours() || a.m !== now.getMinutes() || announceFired.get(a) === key) return;
     announceFired.set(a, key);
-    speak(a.text).catch(() => {});
-    showToast(`안내 방송: ${a.text}`);
+    speak(a).catch((err) => notifyProblem(`안내 방송을 하지 못했습니다. ${err.message}`));
+    showToast(`안내 방송: ${announceText(a)}`);
   });
 }, 1000);
 
