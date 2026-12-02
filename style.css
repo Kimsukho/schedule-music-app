@@ -18,7 +18,7 @@
   --field: rgba(38, 54, 82, 0.075);
   --field2: rgba(38, 54, 82, 0.12);
   --track: #dde3eb;
-  --header-h: 48px; /* also the height of the window title bar area (main.js titleBarOverlay) */
+  --header-h: 76px; /* header row; the ─ □ ✕ strip above it is 36px tall (main.js titleBarOverlay) */
 }
 
 /* ---------- Base ---------- */
@@ -34,8 +34,9 @@ body {
   font-size: 15px;
   line-height: 1.5;
 }
+/* Centered; up to 1280px so a maximized window isn't mostly empty, yet slot rows don't stretch too far */
 .wrap {
-  max-width: 960px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 h1 {
@@ -59,9 +60,22 @@ svg {
 /* ---------- Layout: header, calendar left, player + schedule right ---------- */
 /* The header is also the window title bar: drag it to move the window, double-click to maximise.
    Its right side leaves room for the Windows ─ □ ✕ buttons drawn over the top-right corner. */
+/* Top strip as tall as the ─ □ ✕ buttons (main.js titleBarOverlay), light gray across the whole width.
+   It stays put and can be dragged like a title bar. */
+.title-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 40;
+  background: #dde3e9;
+  -webkit-app-region: drag;
+}
 .app-header {
-  height: var(--header-h);
+  height: calc(var(--header-h) + 28px);
   margin-top: -24px; /* the body padding is part of the header row */
+  padding-top: 28px; /* clear of the 36px top strip, with room above the title */
   margin-bottom: 8px;
   padding-right: var(--header-pad-right, 0px);
   display: flex;
@@ -466,11 +480,25 @@ input[type="range"] {
   background: transparent;
   cursor: pointer;
   --p: 0%;
+  --w0: 0%; /* preview window on the timeline (see .previewing) */
+  --w1: 0%;
 }
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
   background: linear-gradient(var(--blue), var(--blue)) 0 / var(--p) 100% no-repeat, var(--track);
+}
+/* 미리듣기: the part of the song the 30-second preview covers shows as a light blue band */
+#seek.previewing::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(var(--blue), var(--blue)) 0 / var(--p) 100% no-repeat,
+    linear-gradient(to right, transparent var(--w0), rgba(37, 99, 235, 0.3) var(--w0), rgba(37, 99, 235, 0.3) var(--w1), transparent var(--w1)),
+    var(--track);
+}
+/* Seconds left in the preview, in place of the song length */
+#durTime.previewing {
+  color: var(--blue);
+  font-weight: 600;
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -514,7 +542,7 @@ input[type="range"]:disabled {
 .playlist {
   margin: 10px 0 0;
   padding-left: 20px;
-  max-height: 64px;
+  max-height: calc(6 * 1.5em); /* 6 songs, whole rows only; more scroll */
   overflow-y: auto;
   font-size: 13px;
   color: var(--tx2);
@@ -715,6 +743,26 @@ input[type="range"]:disabled {
   opacity: 0.8;
 }
 /* "+ 시간대 추가" and "다른 요일에 복사" side by side */
+/* 시간대 추가 · 다른 요일에 복사: icons on the weekday row, left of its switch */
+.day-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.day-tools .icon-mini {
+  width: 24px;
+  height: 24px;
+}
+.day-tools .icon-mini svg {
+  width: 15px;
+  height: 15px;
+}
+.slots-empty {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--tx3);
+}
 .slot-actions {
   display: flex;
   gap: 6px;
@@ -911,12 +959,26 @@ input[type="range"]:disabled {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--dot, var(--blue)); /* --dot: color of that weekday's schedule */
   flex: none;
 }
 .dot.empty {
   background: transparent;
   box-shadow: inset 0 0 0 1.2px var(--tx3);
+}
+/* Dot color legend: ● 월·화·목  ● 수 (shown only when the days have different schedules) */
+.cal-color-note {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 11px;
+  color: var(--tx2);
+}
+.cal-color-note span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .cal-legend {
   display: flex;
@@ -970,6 +1032,41 @@ input[type="range"]:disabled {
 .cal-detail li span {
   margin-left: auto;
   color: var(--tx3);
+}
+/* 안내 방송 of the chosen day, under its time slots */
+.cal-announce {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.cal-announce h5 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx2);
+}
+.cal-announce h5 svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+.cal-announce ul {
+  margin-top: 4px;
+}
+.cal-announce li {
+  padding: 3px 0;
+}
+.cal-detail .cal-announce li span.txt {
+  margin-left: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tx2);
 }
 .cal-empty {
   margin: 6px 0 0;
@@ -1170,6 +1267,36 @@ input[type="range"]:disabled {
 .track-list .tlen.bad {
   color: var(--red);
 }
+/* Drag to reorder: grip at the left, a blue line where the song will land */
+.track-list li[draggable] {
+  cursor: grab;
+  border-radius: 6px;
+}
+.track-list li[draggable]:hover {
+  background: var(--bg);
+}
+.track-list .tgrip {
+  width: 14px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--tx3);
+}
+.track-list .tgrip svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.track-list li.dragging {
+  opacity: 0.4;
+}
+.track-list li.drop-before {
+  box-shadow: inset 0 2px 0 var(--blue);
+}
+.track-list li.drop-after {
+  box-shadow: inset 0 -2px 0 var(--blue);
+}
 .track-list .icon-mini {
   width: 24px;
   height: 24px;
@@ -1294,6 +1421,16 @@ input[type="range"]:disabled {
 body.pointer :focus-visible {
   outline: none;
 }
+/* Icon group (셔플 · 곡 목록 · 재생 · 빼기) set apart from 곡 길이에 맞춤 by a thin line */
+.slot-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: 4px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
 /* Keep the ✕ (remove all songs) a step away from ▶, and the song text clear of the buttons */
 .day-music .clear-tracks {
   margin-left: 6px;
@@ -1307,8 +1444,17 @@ body.pointer :focus-visible {
   display: flex;
   gap: 14px;
 }
+/* The tab row sits on a thin gray line; the chosen tab's blue underline covers it */
+.schedule-card > .card-head {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line2);
+}
+.schedule-card > .card-head .chips {
+  padding-bottom: 6px;
+}
 .tab {
-  padding: 4px 0;
+  margin-bottom: -1px;
+  padding: 4px 0 8px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
@@ -1317,6 +1463,33 @@ body.pointer :focus-visible {
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tab svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
+}
+/* Count of announcements that are on */
+.tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--tx2);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.tab.on .tab-badge {
+  background: var(--blue);
+  color: #fff;
 }
 .tab:hover {
   color: var(--tx);
@@ -1381,4 +1554,11 @@ body.pointer :focus-visible {
 /* hidden must win over display: flex (tab panels, preset chips) */
 [hidden] {
   display: none !important;
+}
+
+/* Wide (maximized) window: a little more room for the player and calendar column */
+@media (min-width: 1200px) {
+  .layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
 }

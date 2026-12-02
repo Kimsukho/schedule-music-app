@@ -22,9 +22,10 @@ const ICON_CLEAR = `<svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 
 const ICON_SETTINGS = `<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" /></svg>`;
 // Up/down arrows: symmetric, so it sits visually in the middle of the button
 const ICON_SHUFFLE = `<svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" /></svg>`;
-const ICON_ORDER = `<svg viewBox="0 0 24 24"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3 5 6.99h3V14h2V6.99h3L9 3z" /></svg>`;
-const ICON_UP = `<svg viewBox="0 0 24 24"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z" /></svg>`;
-const ICON_DOWN = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>`;
+const ICON_GRIP = `<svg viewBox="0 0 24 24"><path d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>`;
+const ICON_ANNOUNCE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z" /></svg>`;
+// Song list (details of a slot's songs: preview, order, take out)
+const ICON_LIST = `<svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z" /></svg>`;
 const ICON_DELETE = `<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" /></svg>`;
 
 const DAYS = [
@@ -112,6 +113,15 @@ let currentShuffle = false; // the loaded slot plays in random order (reshuffled
 let currentLabel = null; // 예: "월요일 07:00~08:00"
 let playingLabel = null; // 스케줄로 재생 중일 때 상태 배지에 표시할 문구
 let stopAt = null; // 스케줄 재생을 멈출 시각 (ms), 종료 시간이 없으면 null
+// The slot the schedule is playing and when it started (ms). The stop time is worked out from the
+// slot every second, so changing its 종료 time while it plays takes effect right away.
+let playingSlot = null;
+let playingSince = null;
+let loadedSlot = null; // the slot loaded in the player (schedule or preview)
+// Outside its scheduled time a slot is only previewed: it plays for a short while, then stops.
+const PREVIEW_SECONDS = 30;
+let previewUntil = null; // ms when the preview stops, null when not previewing
+let previewLoaded = false; // the player holds one song loaded for a preview (▶ again previews it again)
 let wantsPlay = false; // true while the player is supposed to be playing (see the "error" listener)
 let pickTarget = null; // 곡 선택 창을 연 { i: 요일, j: 시간대 }
 let isScheduled = false;
@@ -272,6 +282,33 @@ function markUnplayable(t) {
   else t.missing = true;
 }
 
+// Files can go away while the app runs (deleted, moved, a USB drive pulled out) or come back.
+// Check again now and then, and right before a slot plays. Returns true when something changed.
+function recheckFiles() {
+  let changed = false;
+  schedule.forEach((d) =>
+    d.slots.forEach((s) =>
+      s.tracks.forEach((t) => {
+        const gone = !fileExists(t.path);
+        if (gone === !!t.missing) return;
+        t.missing = gone;
+        if (!gone) t.broken = false; // back again: read it once more
+        changed = true;
+      }),
+    ),
+  );
+  if (changed) {
+    renderDays();
+    renderCalendar();
+    updateStatus();
+    if (currentTracks.length) renderPlaylist();
+    probeDurations();
+  }
+  return changed;
+}
+setInterval(recheckFiles, 15000);
+window.addEventListener("focus", recheckFiles);
+
 function probeDurations() {
   schedule.forEach((d) =>
     d.slots.forEach((s) =>
@@ -318,11 +355,34 @@ function lengthText(sec) {
   return `${r}초`;
 }
 
-// Stop time that fits the songs exactly (rounded up to the minute)
+// 37272 -> "10시간 21분 12초": every part, for tooltips
+function exactLengthText(sec) {
+  const s = Math.round(sec);
+  const parts = [];
+  if (s >= 3600) parts.push(`${Math.floor(s / 3600)}시간`);
+  if (s % 3600 >= 60) parts.push(`${Math.floor((s % 3600) / 60)}분`);
+  if (s % 60 || !parts.length) parts.push(`${s % 60}초`);
+  return parts.join(" ");
+}
+// How 곡 길이에 맞춤 lines up with the songs: stop times are whole minutes, so the leftover seconds are cut
+function fitNote(slot) {
+  const total = Math.round(slotMusicSeconds(slot));
+  const target = fittedEnd(slot);
+  if (!total || !target) return "";
+  const at = `${pad(target.eh)}:${pad(target.em)}`;
+  if (total < 60) return `곡 길이 ${exactLengthText(total)}. 종료는 1분 뒤 ${at}입니다.`;
+  const cut = total % 60;
+  return cut
+    ? `곡 길이 ${exactLengthText(total)}. 종료는 분 단위라 ${at}에 멈추고, 마지막 ${cut}초는 재생되지 않습니다.`
+    : `곡 길이 ${exactLengthText(total)}. 종료 ${at}에 딱 맞게 끝납니다.`;
+}
+
+// Stop time for the songs, in whole minutes rounded down (at least 1 minute):
+// 10시간 21분 12초 of songs from 09:00 stops at 19:21
 function fittedEnd(slot) {
   const total = slotMusicSeconds(slot);
   if (!total) return null;
-  const end = (startMin(slot) + Math.max(1, Math.ceil(total / 60))) % 1440;
+  const end = (startMin(slot) + Math.max(1, Math.floor(Math.round(total) / 60))) % 1440;
   return { eh: Math.floor(end / 60), em: end % 60 };
 }
 
@@ -355,13 +415,14 @@ function renderSlot(d, slot, j, issue) {
   // Always shown once the slot has songs; active only when the stop differs from the songs' end
   const fitted = target && slot.eh === target.eh && slot.em === target.em;
   const fitBtn = target
-    ? `<button class="btn-mini" data-act="fit-end"${fitted ? " disabled" : ""} title="${fitted ? "종료가 곡 길이에 맞춰져 있습니다" : `종료를 ${pad(target.eh)}:${pad(target.em)}으로 맞춤`}">곡 길이에 맞춤</button>`
+    ? `<button class="btn-mini" data-act="fit-end"${fitted ? " disabled" : ""} title="${fitted ? "종료가 곡 길이에 맞춰져 있습니다" : `종료를 ${pad(target.eh)}:${pad(target.em)}으로 맞춤 · ${fitNote(slot)}`}">곡 길이에 맞춤</button>`
     : "";
-  // Song order: with two or more songs, a button opens the list to move songs up/down or take one out
+  // Song list: preview each song; with two or more songs also move them up/down. Taking one out works for any.
   const many = slot.tracks.length > 1;
-  const listOpen = many && openTrackLists.has(slot);
-  const orderBtn = many
-    ? `<button class="icon-mini${listOpen ? " on" : ""}" data-act="tracks-toggle" aria-expanded="${listOpen}" aria-label="${label} 곡 순서 바꾸기" title="곡 순서 바꾸기">${ICON_ORDER}</button>`
+  const listOpen = !empty && openTrackLists.has(slot);
+  const listTip = many ? "곡 목록 보기 · 곡별 미리듣기, 순서 바꾸기" : "곡 목록 보기 · 미리듣기";
+  const orderBtn = !empty
+    ? `<button class="icon-mini${listOpen ? " on" : ""}" data-act="tracks-toggle" aria-expanded="${listOpen}" aria-label="${label} 곡 목록" title="${listTip}">${ICON_LIST}</button>`
     : "";
   const trackList = listOpen ? renderTrackList(slot, label) : "";
   // Shuffle: with two or more songs, play them in a new random order each time
@@ -384,13 +445,15 @@ function renderSlot(d, slot, j, issue) {
         ${empty
           ? `<button class="btn-mini" data-act="pick">곡 선택</button>`
           : `<button class="btn-mini" data-act="add-tracks" title="지금 곡 뒤에 이어서 추가">곡 추가</button>`}
-        <span class="day-tracks${empty ? " empty" : ""}" title="${summary}"><span class="day-tracks-text">${summary}</span>${more}</span>
+        <span class="day-tracks${empty ? " empty" : ""}" title="${summary}${empty ? "" : escapeHtml(" · " + fitNote(slot))}"><span class="day-tracks-text">${summary}</span>${more}</span>
         ${fitBtn}
-        ${shuffleBtn}
-        ${orderBtn}
         ${empty ? "" : `
-        <button class="icon-mini" data-act="preview" aria-label="${label} 미리듣기" title="미리듣기">${ICON_PLAY}</button>
-        <button class="icon-mini danger clear-tracks" data-act="clear" aria-label="${label} 곡 모두 빼기" title="이 시간대의 곡 모두 빼기">${ICON_CLEAR}</button>`}
+        <span class="slot-tools">
+          ${shuffleBtn}
+          ${orderBtn}
+          <button class="icon-mini" data-act="play-slot" aria-label="${label} 재생" title="이 시간대 재생">${ICON_PLAY}</button>
+          <button class="icon-mini danger clear-tracks" data-act="clear" aria-label="${label} 곡 모두 빼기" title="이 시간대의 곡 모두 빼기">${ICON_CLEAR}</button>
+        </span>`}
       </div>
       ${trackList}
       ${note}
@@ -407,13 +470,15 @@ function renderTrackList(slot, label) {
       const info = t.missing ? "파일 없음" : t.broken ? "재생 불가" : t.duration != null ? fmt(t.duration) : "";
       const bad = t.missing || t.broken;
       const name = escapeHtml(t.name);
+      // With two or more songs a row can be dragged to a new place (the ▲▼ buttons still work too)
       return `
-        <li>
+        <li${last > 0 ? ` draggable="true" data-t="${k}" tabindex="0" aria-label="${k + 1}번 ${name}, 끌거나 Alt+↑↓로 순서 바꾸기" title="끌어서 순서 바꾸기 (키보드: Alt+↑↓)"` : ""}>
+          ${last > 0 ? `<span class="tgrip" aria-hidden="true">${ICON_GRIP}</span>` : ""}
           <span class="tnum">${k + 1}</span>
           <span class="tname" title="${name}">${name}</span>
           <span class="tlen${bad ? " bad" : ""}">${info}</span>
-          <button class="icon-mini" data-act="track-up" data-t="${k}" aria-label="${label} ${k + 1}번 곡 위로"${k === 0 ? " disabled" : ""}>${ICON_UP}</button>
-          <button class="icon-mini" data-act="track-down" data-t="${k}" aria-label="${label} ${k + 1}번 곡 아래로"${k === last ? " disabled" : ""}>${ICON_DOWN}</button>
+          <button class="icon-mini" data-act="track-preview" data-t="${k}" aria-label="${label} ${k + 1}번 곡 미리듣기" title="미리듣기 (${PREVIEW_SECONDS}초)"${bad ? " disabled" : ""}>${ICON_PLAY}</button>
+
           <button class="icon-mini danger" data-act="track-remove" data-t="${k}" aria-label="${label} ${k + 1}번 곡 빼기">${ICON_CLEAR}</button>
         </li>`;
     })
@@ -436,6 +501,8 @@ function unfold(i) {
   if (folded.delete(i)) saveFolded();
 }
 
+const ICON_ADD = `<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>`;
+const ICON_COPY = `<svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" /></svg>`;
 const ICON_CHEVRON = `<svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>`;
 
 // --- 다른 요일에 복사 ---
@@ -551,10 +618,7 @@ function renderDays() {
     const body = open
       ? `<div class="slots">
           ${day.slots.map((slot, j) => renderSlot(d, slot, j, issues.get(slot))).join("")}
-          <div class="slot-actions">
-            <button class="add-slot" data-act="add-slot">+ 시간대 추가</button>
-            ${day.slots.length && copyFrom !== i ? `<button class="add-slot" data-act="copy-open">다른 요일에 복사</button>` : ""}
-          </div>
+          ${day.slots.length ? "" : `<p class="slots-empty">시간대가 없습니다. 요일 오른쪽 + 버튼으로 추가하세요.</p>`}
           ${copyFrom === i ? renderCopyPanel(i) : ""}
         </div>`
       : "";
@@ -569,6 +633,10 @@ function renderDays() {
           ${foldBtn}
           <div class="day-name">${d.name}</div>
           <span class="day-summary${isFolded && hasIssue ? " warn" : ""}"${day.on ? ' data-act="fold"' : ""}>${escapeHtml(summary)}${isFolded && hasIssue ? " · 시간 확인 필요" : ""}</span>
+          ${day.on ? `<span class="day-tools">
+            <button class="icon-mini" data-act="add-slot" aria-label="${d.name}요일 시간대 추가" title="시간대 추가">${ICON_ADD}</button>
+            ${day.slots.length ? `<button class="icon-mini${copyFrom === i ? " on" : ""}" data-act="${copyFrom === i ? "copy-cancel" : "copy-open"}" aria-label="${d.name}요일 다른 요일에 복사" aria-expanded="${copyFrom === i}" title="다른 요일에 복사">${ICON_COPY}</button>` : ""}
+          </span>` : ""}
           <label class="switch">
             <input type="checkbox" data-k="on"${day.on ? " checked" : ""} aria-label="${d.name}요일 사용" />
             <span></span>
@@ -693,6 +761,7 @@ daysEl.addEventListener("click", (e) => {
   }
 
   if (act === "copy-open") {
+    unfold(i); // the panel shows under the day's slots
     copyFrom = i;
     copyTargets = new Set();
     renderDays();
@@ -753,6 +822,7 @@ daysEl.addEventListener("click", (e) => {
   }
 
   if (act === "add-slot") {
+    unfold(i);
     // New slot starts where the last one ends (or an hour after it starts)
     const last = day.slots[day.slots.length - 1];
     const preferred = !last ? 7 * 60 : last.eh !== null ? last.eh * 60 + last.em : startMin(last) + 60;
@@ -795,26 +865,33 @@ daysEl.addEventListener("click", (e) => {
     renderDays();
     return;
   }
-  if (act === "track-up" || act === "track-down" || act === "track-remove") {
+  if (act === "track-preview") {
+    // One song for PREVIEW_SECONDS, then it stops
     const slot = day.slots[j];
-    const k = Number(btn.dataset.t);
-    if (act === "track-remove") {
-      slot.tracks.splice(k, 1);
-      if (slot.tracks.length < 2) openTrackLists.delete(slot);
-    } else {
-      const to = act === "track-up" ? k - 1 : k + 1;
-      if (to < 0 || to >= slot.tracks.length) return;
-      [slot.tracks[k], slot.tracks[to]] = [slot.tracks[to], slot.tracks[k]];
-    }
+    const t = slot.tracks[Number(btn.dataset.t)];
+    if (!t || !usable(t)) return;
+    playingLabel = null;
+    stopAt = null;
+    playingSlot = null;
+    loadedSlot = null;
+    previewLoaded = true;
+    currentTracks = [t];
+    currentShuffle = false;
+    currentLabel = `${slotName(i, slot)} · ${Number(btn.dataset.t) + 1}번 곡`;
+    renderPlaylist();
+    loadTrack(0);
+    playBtn.disabled = stopBtn.disabled = seek.disabled = false;
+    startPreview();
+    updateStatus();
+    audioPlayer.play().catch(() => {});
+    return;
+  }
+  // Moving songs is done by dragging the row (or Alt+↑↓), see the end of this file
+  if (act === "track-remove") {
+    const slot = day.slots[j];
+    slot.tracks.splice(Number(btn.dataset.t), 1);
+    if (slot.tracks.length === 0) openTrackLists.delete(slot);
     refresh();
-    // Keep keyboard focus on the same song's button after the list is redrawn
-    const moved = act === "track-up" ? k - 1 : act === "track-down" ? k + 1 : null;
-    if (moved !== null) {
-      const again = daysEl.querySelector(
-        `.day[data-i="${i}"] .slot[data-j="${j}"] [data-act="${act}"][data-t="${moved}"]`,
-      );
-      if (again && !again.disabled) again.focus();
-    }
     return;
   }
 
@@ -823,10 +900,18 @@ daysEl.addEventListener("click", (e) => {
     pickTarget = { i, j, append: act === "add-tracks" };
     fileInput.value = "";
     fileInput.click();
-  } else if (act === "preview") {
-    // Previewing replaces whatever the schedule was playing
+  } else if (act === "play-slot") {
+    // The slot that is on the schedule right now plays as scheduled (until its 종료 time)
+    const cur = isScheduled ? currentSlot(new Date()) : null;
+    if (cur && cur.i === i && cur.j === j) {
+      startSlotPlayback(i, j, cur.stopAt);
+      return;
+    }
+    // Otherwise the list plays once from the first song; it replaces whatever the schedule was playing
     playingLabel = null;
     stopAt = null;
+    playingSlot = null;
+    previewUntil = null;
     loadSlotToPlayer(i, j);
     updateStatus();
     audioPlayer.play().catch(() => {}); // a bad file is handled by the "error" listener
@@ -846,7 +931,11 @@ daysEl.addEventListener("click", (e) => {
       return;
     }
     refresh();
-    showToast(`${slotName(i, slot)}: 종료를 곡 길이에 맞췄습니다.`);
+    {
+      const total = Math.round(slotMusicSeconds(slot));
+      const cut = total >= 60 ? total % 60 : 0;
+      showToast(`${slotName(i, slot)}: 종료를 곡 길이에 맞췄습니다.${cut ? ` 종료는 분 단위라 마지막 ${cut}초는 재생되지 않습니다.` : ""}`);
+    }
   } else if (act === "clear" || act === "del-slot") {
     // Both throw songs away, so ask first (a mis-click on ✕ or the bin used to wipe them silently)
     const slot = day.slots[j];
@@ -1013,7 +1102,10 @@ function updateStatus() {
 
 // 2. 플레이어에 시간대의 곡 목록 불러오기
 function loadSlotToPlayer(i, j) {
+  recheckFiles(); // don't hand the player a file that has just gone
   const slot = schedule[i].slots[j];
+  loadedSlot = slot;
+  previewLoaded = false;
   currentTracks = slot.tracks.filter(usable); // skip files that are gone or unreadable
   currentShuffle = !!slot.shuffle;
   if (currentShuffle) shuffleInPlace(currentTracks);
@@ -1065,10 +1157,16 @@ function renderPlaylist() {
   );
 }
 
+function startPreview() {
+  previewUntil = Date.now() + PREVIEW_SECONDS * 1000;
+  renderNowPlaying();
+  syncProgress();
+}
+
 function renderNowPlaying() {
   const t = currentTracks[currentIndex];
   nowPlaying.textContent = t
-    ? currentLabel // which song is playing shows in the highlighted list below
+    ? currentLabel + (previewUntil ? " · 미리듣기" : "") // which song is playing shows in the highlighted list below
     : "재생할 시간대의 미리듣기를 눌러주세요";
   Array.from(playlistEl.children).forEach((li, idx) => {
     li.classList.toggle("current", idx === currentIndex);
@@ -1227,12 +1325,31 @@ function currentSlot(now) {
   return check(0) || check(-1);
 }
 
+// When this slot last started at or before `ms` (today, or yesterday for a slot past midnight)
+function slotStartBefore(slot, ms) {
+  const d = new Date(ms);
+  d.setHours(slot.h, slot.m, 0, 0);
+  if (d.getTime() > ms) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+// The slot's stop time as it is set now: the first 종료 time after it started (null = no stop time)
+function slotStopAfter(slot, since) {
+  if (slot.eh === null) return null;
+  const d = new Date(since);
+  d.setHours(slot.eh, slot.em, 0, 0);
+  if (d.getTime() <= since) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
 // Load slot j of weekday i, play it from the first song, and stop at stopAtMs (null = play the list once)
 function startSlotPlayback(i, j, stopAtMs) {
   const slot = schedule[i].slots[j];
+  previewUntil = null;
   loadSlotToPlayer(i, j);
   playingLabel = currentLabel;
   stopAt = stopAtMs;
+  playingSlot = slot;
+  playingSince = slotStartBefore(slot, Date.now());
   const label = playingLabel;
   updateStatus();
   audioPlayer
@@ -1246,6 +1363,7 @@ function startSlotPlayback(i, j, stopAtMs) {
       if (err.name === "NotSupportedError" || err.name === "AbortError") return;
       playingLabel = null;
       stopAt = null;
+      playingSlot = null;
       updateStatus();
       console.error("재생 실패:", err);
     });
@@ -1262,6 +1380,22 @@ function sendSystemNotification(label, count) {
 // 4. 매초 현재 요일·시각 확인
 setInterval(() => {
   const now = new Date();
+  // Follow edits to the playing slot's 종료 time (moved earlier, later, or removed)
+  if (playingSlot) {
+    stopAt = slotStopAfter(playingSlot, playingSince);
+    const day = schedule.findIndex((d) => d.slots.includes(playingSlot));
+    const label = day === -1 ? playingLabel : `${DAYS[day].name}요일 ${rangeText(playingSlot)}`;
+    if (label !== playingLabel) {
+      playingLabel = currentLabel = label;
+      updateStatus();
+    }
+  }
+  // A preview stops after PREVIEW_SECONDS
+  if (previewUntil !== null && now.getTime() >= previewUntil) {
+    finishScheduledPlay();
+    showToast("미리듣기를 마쳤습니다.");
+    return;
+  }
   // 종료 시각이 되면 스케줄 재생 멈춤 (스케줄을 꺼도 이미 시작한 재생은 종료 시각에 멈춤)
   if (stopAt !== null && now.getTime() >= stopAt) {
     finishScheduledPlay();
@@ -1298,13 +1432,31 @@ setInterval(() => {
 playBtn.addEventListener("click", () => {
   if (currentTracks.length === 0) return;
   if (audioPlayer.paused) {
+    // Resuming the slot that is on the schedule right now plays on as scheduled, so it still stops at its 종료 time
+    const cur = isScheduled ? currentSlot(new Date()) : null;
+    if (cur && schedule[cur.i].slots[cur.j] === loadedSlot) {
+      playingLabel = currentLabel;
+      playingSlot = loadedSlot;
+      playingSince = slotStartBefore(loadedSlot, Date.now());
+      stopAt = slotStopAfter(loadedSlot, playingSince);
+      previewUntil = null;
+      renderNowPlaying();
+      syncProgress();
+      updateStatus();
+    } else if (previewLoaded) {
+      startPreview(); // a previewed song: another short preview
+    }
     audioPlayer.play().catch(() => {});
   } else {
     // A manual pause ends the scheduled play. Track switches and slot changes don't come through here.
     wantsPlay = false;
     playingLabel = null;
     stopAt = null;
+    playingSlot = null;
+    previewUntil = null;
     audioPlayer.pause();
+    renderNowPlaying();
+    syncProgress();
     updateStatus();
   }
 });
@@ -1314,6 +1466,9 @@ function finishScheduledPlay() {
   wantsPlay = false;
   playingLabel = null;
   stopAt = null;
+  playingSlot = null;
+  previewUntil = null;
+  syncProgress();
   audioPlayer.pause();
   loadTrack(0);
   updateStatus();
@@ -1398,11 +1553,22 @@ function notifyProblem(message) {
 
 function syncProgress() {
   const d = audioPlayer.duration || 0;
+  const t = audioPlayer.currentTime;
   seek.max = d;
-  seek.value = audioPlayer.currentTime;
-  seek.style.setProperty("--p", d ? `${(audioPlayer.currentTime / d) * 100}%` : "0%");
-  curTime.textContent = fmt(audioPlayer.currentTime);
-  durTime.textContent = fmt(d);
+  seek.value = t;
+  seek.style.setProperty("--p", d ? `${(t / d) * 100}%` : "0%");
+  curTime.textContent = fmt(t);
+  // 미리듣기: band over the stretch the preview covers, and the seconds left instead of the song length
+  const left = previewUntil === null ? null : Math.max(0, (previewUntil - Date.now()) / 1000);
+  seek.classList.toggle("previewing", left !== null && d > 0);
+  durTime.classList.toggle("previewing", left !== null);
+  if (left !== null && d > 0) {
+    const end = Math.min(d, t + left);
+    const start = Math.max(0, end - PREVIEW_SECONDS);
+    seek.style.setProperty("--w0", `${(start / d) * 100}%`);
+    seek.style.setProperty("--w1", `${(end / d) * 100}%`);
+  }
+  durTime.textContent = left !== null ? `미리듣기 ${Math.ceil(left)}초` : fmt(d);
 }
 
 audioPlayer.addEventListener("timeupdate", syncProgress);
@@ -1435,7 +1601,37 @@ let calSelected = startOfToday();
 let calView = { y: calSelected.getFullYear(), m: calSelected.getMonth() };
 let calRenderedFor = calSelected.getTime();
 
+// Dot colors: weekdays with the same schedule (times and songs) share a color, a different schedule
+// gets the next color. With one schedule for every day, all dots stay blue. Red is kept for errors.
+const DOT_COLORS = ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#db2777", "#0891b2", "#65a30d"];
+function dayColors() {
+  const seen = [];
+  return schedule.map((day) => {
+    if (!day.on || !day.slots.some(playable)) return null; // only filled dots get a color
+    const sig = JSON.stringify(
+      day.slots
+        .map((sl) => [sl.h, sl.m, sl.eh, sl.em, sl.tracks.map((t) => t.path || t.name)])
+        .sort((a, b) => a[0] * 60 + a[1] - (b[0] * 60 + b[1])),
+    );
+    let k = seen.indexOf(sig);
+    if (k === -1) k = seen.push(sig) - 1;
+    return DOT_COLORS[k % DOT_COLORS.length];
+  });
+}
+const dotHtml = (slot, color) =>
+  `<i class="dot${playable(slot) ? "" : " empty"}"${playable(slot) && color ? ` style="--dot: ${color}"` : ""}></i>`;
+
 function renderCalendar() {
+  const colors = dayColors();
+  // Which weekdays each dot color stands for, when not every day has the same schedule
+  const byColor = new Map();
+  colors.forEach((c, k) => c && byColor.set(c, [...(byColor.get(c) || []), DAYS[k].name]));
+  const note = $("calColorNote");
+  note.hidden = byColor.size < 2;
+  note.innerHTML = [...byColor]
+    .map(([c, names]) => `<span><i class="dot" style="--dot: ${c}"></i>${names.join("·")}</span>`)
+    .join("");
+  note.title = "점 색이 같은 요일은 같은 스케줄입니다";
   const { y, m } = calView;
   const today = startOfToday();
   calRenderedFor = today.getTime();
@@ -1454,7 +1650,7 @@ function renderCalendar() {
     const dots = day.on && date.getMonth() === m
       ? day.slots
           .slice(0, 3)
-          .map((s) => `<i class="dot${playable(s) ? "" : " empty"}"></i>`)
+          .map((s) => dotHtml(s, colors[dayIndexOf(date)]))
           .join("")
       : "";
     const cls = ["cal-day"];
@@ -1477,6 +1673,7 @@ function renderCalendar() {
 function renderCalDetail() {
   const i = dayIndexOf(calSelected);
   const day = schedule[i];
+  const color = dayColors()[i];
   const title = `${calSelected.getMonth() + 1}월 ${calSelected.getDate()}일 ${DAYS[i].name}요일`;
   let body;
   if (!day.on) body = `<p class="cal-empty">꺼진 요일이라 재생하지 않습니다</p>`;
@@ -1486,15 +1683,30 @@ function renderCalDetail() {
       .map(
         (s) =>
           // "곡 2시간 42분" is the songs' total length, not the length of the time range
-          `<li><i class="dot${playable(s) ? "" : " empty"}"></i><b>${rangeText(s)}</b><span>${!s.tracks.length ? "곡 없음" : slotMusicSeconds(s) ? `곡 ${lengthText(slotMusicSeconds(s))}` : ""}</span></li>`,
+          `<li>${dotHtml(s, color)}<b>${rangeText(s)}</b><span${slotMusicSeconds(s) ? ` title="${escapeHtml(fitNote(s))}"` : ""}>${!s.tracks.length ? "곡 없음" : slotMusicSeconds(s) ? `곡 ${lengthText(slotMusicSeconds(s))}` : ""}</span></li>`,
       )
       .join("")}</ul>`;
+  // 안내 방송 on this weekday (they go out whenever the schedule is on, even if the day's music is off)
+  let list = [];
+  try {
+    list = announces.filter((a) => a.on && a.text.trim() && a.days.includes(i));
+  } catch (e) {} // first render runs before the announcements are loaded
+  const announceHtml = list.length
+    ? `<div class="cal-announce">
+        <h5>${ICON_ANNOUNCE}안내 방송</h5>
+        <ul>${list
+          .sort((a, b) => a.h * 60 + a.m - (b.h * 60 + b.m))
+          .map((a) => `<li><b>${pad(a.h)}:${pad(a.m)}</b><span class="txt" title="${escapeHtml(a.text)}">${escapeHtml(a.text)}</span></li>`)
+          .join("")}</ul>
+      </div>`
+    : "";
   calDetail.innerHTML = `
     <div class="cal-detail-head">
       <h4>${title}</h4>
       <button class="icon-mini" data-act="goto-day" data-i="${i}" aria-label="${DAYS[i].name}요일 설정" title="${DAYS[i].name}요일 설정">${ICON_SETTINGS}</button>
     </div>
-    ${body}`;
+    ${body}
+    ${announceHtml}`;
 }
 
 calDays.addEventListener("click", (e) => {
@@ -1734,6 +1946,9 @@ function fitHeaderToCaption() {
   if (wco && wco.visible) {
     const area = wco.getTitlebarAreaRect(); // the title bar part left of the buttons
     buttonsLeft = area.x + area.width;
+    // The buttons sit in a strip at the very top; header items below that strip can use the full width
+    const itemsTop = Math.min(...[...header.children].map((el) => el.getBoundingClientRect().top));
+    if (area.height <= itemsTop) buttonsLeft = window.innerWidth;
   } else if (ipc) {
     buttonsLeft = window.innerWidth - 140; // Electron without the overlay API: about three caption buttons
   } else {
@@ -1888,7 +2103,19 @@ function saveAnnounces() {
   try {
     localStorage.setItem(ANNOUNCE_KEY, JSON.stringify(announces));
   } catch (e) {}
+  updateAnnounceBadge();
+  renderCalDetail();
 }
+// Number of announcements that will actually go out (on, with text and days) on the 안내 방송 tab
+function updateAnnounceBadge() {
+  const n = announces.filter((a) => a.on && a.text.trim() && a.days.length).length;
+  const badge = $("announceBadge");
+  badge.hidden = n === 0;
+  badge.textContent = n;
+  badge.title = `켜진 안내 방송 ${n}개`;
+}
+updateAnnounceBadge();
+renderCalDetail(); // the calendar was drawn before the announcements were loaded
 
 function renderAnnounces() {
   const intro = `<p class="announce-intro">정해진 시각에 문장을 Windows 음성으로 읽어줍니다. 읽는 동안 음악 소리는 작아졌다가 돌아옵니다. 스케줄이 켜져 있을 때만 방송합니다.</p>`;
@@ -2036,3 +2263,74 @@ setInterval(() => {
     showToast(`안내 방송: ${a.text}`);
   });
 }, 1000);
+
+// 14. 곡 목록에서 끌어서 순서 바꾸기 (같은 시간대 안에서만)
+let dragSong = null; // { slot, k } while a song row is being dragged
+const songRow = (e) => (e.target instanceof Element ? e.target.closest(".track-list li[draggable]") : null);
+const rowSlot = (li) => {
+  const i = Number(li.closest(".day").dataset.i);
+  return schedule[i].slots[Number(li.closest(".slot").dataset.j)];
+};
+function clearDropMarks() {
+  daysEl.querySelectorAll(".track-list li.drop-before, .track-list li.drop-after, .track-list li.dragging").forEach((li) =>
+    li.classList.remove("drop-before", "drop-after", "dragging"),
+  );
+}
+daysEl.addEventListener("dragstart", (e) => {
+  const li = songRow(e);
+  if (!li) return;
+  dragSong = { slot: rowSlot(li), k: Number(li.dataset.t) };
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", "");
+  li.classList.add("dragging");
+});
+daysEl.addEventListener("dragover", (e) => {
+  const li = songRow(e);
+  if (!li || !dragSong || rowSlot(li) !== dragSong.slot) return;
+  e.preventDefault(); // allows the drop
+  e.dataTransfer.dropEffect = "move";
+  const r = li.getBoundingClientRect();
+  const after = e.clientY > r.top + r.height / 2;
+  daysEl.querySelectorAll(".track-list li.drop-before, .track-list li.drop-after").forEach((x) => {
+    if (x !== li) x.classList.remove("drop-before", "drop-after");
+  });
+  li.classList.toggle("drop-after", after);
+  li.classList.toggle("drop-before", !after);
+});
+daysEl.addEventListener("drop", (e) => {
+  const li = songRow(e);
+  if (!li || !dragSong || rowSlot(li) !== dragSong.slot) return;
+  e.preventDefault();
+  const { slot, k } = dragSong;
+  const r = li.getBoundingClientRect();
+  let to = Number(li.dataset.t) + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+  if (to > k) to -= 1; // the song leaves its old place first
+  dragSong = null;
+  clearDropMarks();
+  if (to === k) return;
+  const [song] = slot.tracks.splice(k, 1);
+  slot.tracks.splice(to, 0, song);
+  refresh();
+});
+daysEl.addEventListener("dragend", () => {
+  dragSong = null;
+  clearDropMarks();
+});
+
+// Keyboard: Alt+↑ / Alt+↓ on a focused song row moves it one place
+daysEl.addEventListener("keydown", (e) => {
+  if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+  const li = e.target instanceof Element && e.target.matches(".track-list li[draggable]") ? e.target : null;
+  if (!li) return;
+  e.preventDefault();
+  const i = Number(li.closest(".day").dataset.i);
+  const j = Number(li.closest(".slot").dataset.j);
+  const slot = schedule[i].slots[j];
+  const k = Number(li.dataset.t);
+  const to = e.key === "ArrowUp" ? k - 1 : k + 1;
+  if (to < 0 || to >= slot.tracks.length) return;
+  [slot.tracks[k], slot.tracks[to]] = [slot.tracks[to], slot.tracks[k]];
+  refresh();
+  const again = daysEl.querySelector(`.day[data-i="${i}"] .slot[data-j="${j}"] .track-list li[data-t="${to}"]`);
+  if (again) again.focus();
+});

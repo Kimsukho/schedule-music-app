@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <!-- 맨 위 ─ □ ✕ 줄: 창 너비 전체를 연한 회색으로 -->
+    <div class="title-strip"></div>
     <div class="wrap">
       <!-- 상단 고정 헤더: 타이틀 + 스케줄 상태·시작/중지 -->
       <header class="app-header">
@@ -52,42 +54,9 @@
       </header>
 
       <div class="layout">
-        <!-- 좌측: 스케줄이 잡힌 날짜를 점으로 보여주는 달력 -->
+        <!-- 좌측: 플레이어와, 스케줄이 잡힌 날짜를 점으로 보여주는 달력 -->
         <aside class="side">
-          <div class="card calendar-card">
-            <div class="cal-head">
-              <button id="calPrev" class="icon-mini" aria-label="이전 달">
-                <svg viewBox="0 0 24 24">
-                  <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
-                </svg>
-              </button>
-              <h3 id="calTitle"></h3>
-              <button id="calNext" class="icon-mini" aria-label="다음 달">
-                <svg viewBox="0 0 24 24">
-                  <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
-                </svg>
-              </button>
-              <button id="calToday" class="chip">오늘</button>
-            </div>
-            <div class="cal-grid cal-week">
-              <span>월</span><span>화</span><span>수</span><span>목</span
-              ><span>금</span><span class="sat">토</span
-              ><span class="sun">일</span>
-            </div>
-            <div class="cal-grid" id="calDays"></div>
-            <!-- 점 1개 = 시간대 1개 (최대 3개) -->
-            <div class="cal-legend">
-              <span><i class="dot"></i>곡 있음</span>
-              <span><i class="dot empty"></i>곡 없음</span>
-              <span class="cal-legend-note">(점 1개 = 시간대 1개)</span>
-            </div>
-            <!-- 선택한 날짜의 시간대 -->
-            <div class="cal-detail" id="calDetail"></div>
-          </div>
-        </aside>
-
-        <main class="main">
-          <!-- 스크롤해도 상단에 고정 -->
+          <!-- 플레이어: 왼쪽 맨 위, 달력 위 -->
           <div class="card player-card">
             <div class="card-head">
               <h3>플레이어</h3>
@@ -128,14 +97,48 @@
             <ol id="playlistEl" class="playlist"></ol>
             <audio id="audioPlayer"></audio>
           </div>
+          <div class="card calendar-card">
+            <div class="cal-head">
+              <button id="calPrev" class="icon-mini" aria-label="이전 달">
+                <svg viewBox="0 0 24 24">
+                  <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+                </svg>
+              </button>
+              <h3 id="calTitle"></h3>
+              <button id="calNext" class="icon-mini" aria-label="다음 달">
+                <svg viewBox="0 0 24 24">
+                  <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+                </svg>
+              </button>
+              <button id="calToday" class="chip">오늘</button>
+            </div>
+            <div class="cal-grid cal-week">
+              <span>월</span><span>화</span><span>수</span><span>목</span
+              ><span>금</span><span class="sat">토</span
+              ><span class="sun">일</span>
+            </div>
+            <div class="cal-grid" id="calDays"></div>
+            <!-- 점 1개 = 시간대 1개 (최대 3개) -->
+            <div class="cal-legend">
+              <span><i class="dot"></i>곡 있음</span>
+              <span><i class="dot empty"></i>곡 없음</span>
+              <span class="cal-legend-note">(점 1개 = 시간대 1개)</span>
+            </div>
+            <!-- 요일마다 스케줄이 다를 때만 보임 -->
+            <p class="cal-color-note" id="calColorNote" hidden>점 색이 같은 요일은 같은 스케줄입니다</p>
+            <!-- 선택한 날짜의 시간대 -->
+            <div class="cal-detail" id="calDetail"></div>
+          </div>
+        </aside>
 
+        <main class="main">
           <!-- 요일 목록은 이 카드 안에서만 스크롤 -->
           <div class="card schedule-card">
             <div class="card-head">
               <!-- 음악 스케줄과 안내 방송을 탭으로 전환 -->
               <div class="tabs" role="tablist">
-                <button class="tab on" role="tab" data-tab="music" aria-selected="true">요일·시간대별 음악</button>
-                <button class="tab" role="tab" data-tab="announce" aria-selected="false">안내 방송</button>
+                <button class="tab on" role="tab" data-tab="music" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" /></svg>요일·시간대별 음악</button>
+                <button class="tab" role="tab" data-tab="announce" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z" /></svg>안내 방송<span class="tab-badge" id="announceBadge" hidden></span></button>
               </div>
               <div class="chips" id="presetChips">
                 <button class="chip" data-preset="weekday">평일</button>

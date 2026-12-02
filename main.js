@@ -67,17 +67,24 @@ if (!app.requestSingleInstanceLock()) {
   });
 }
 
+// Tall enough that the left column (player with 6 songs showing, a 6-week month, a day with up to 4 slots) needs no scrollbar.
+// On a smaller screen it is cut to the screen's work area.
+const MIN_HEIGHT = 966;
+
 function createWindow() {
+  const workHeight = require("electron").screen.getPrimaryDisplay().workAreaSize.height;
+  const minHeight = Math.min(MIN_HEIGHT, workHeight);
   mainWindow = new BrowserWindow({
     width: 1000,
-    height: 720,
+    height: minHeight,
+    minHeight,
     show: false,
     icon: path.join(__dirname, "assets", "icon.png"),
     // Hide the File/Edit/View menu bar (Alt shows it; shortcuts like Ctrl+R still work)
     autoHideMenuBar: true,
     // 기본 제목 표시줄 대신 앱 헤더가 그 자리를 씀. ─ □ ✕ 버튼은 Windows가 앱 배경색으로 그림.
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#f0f2f5", symbolColor: "#1b2330", height: 48 },
+    titleBarOverlay: { color: "#dde3e9", symbolColor: "#1b2330", height: 36 },
     backgroundColor: "#f0f2f5",
     webPreferences: {
       nodeIntegration: true,
@@ -133,11 +140,12 @@ function askInWindow(kind) {
   });
 }
 // The page dims itself behind a confirm box; dim the ─ □ ✕ area to the same shade
-const OVERLAY = { color: "#f0f2f5", symbolColor: "#1b2330", height: 48 };
+// The ─ □ ✕ buttons sit on a light gray patch, a step darker than the page (#f0f2f5)
+const OVERLAY = { color: "#dde3e9", symbolColor: "#1b2330", height: 36 };
 ipcMain.on("overlay-dim", (_e, dim) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try {
-    mainWindow.setTitleBarOverlay(dim ? { ...OVERLAY, color: "#b4b8be" } : OVERLAY); // #f0f2f5 under rgba(27,35,48,.28)
+    mainWindow.setTitleBarOverlay(dim ? { ...OVERLAY, color: "#a7adb5" } : OVERLAY); // #dde3e9 under rgba(27,35,48,.28)
   } catch (e) {}
 });
 ipcMain.on("ask-answer", (_e, answer) => {
